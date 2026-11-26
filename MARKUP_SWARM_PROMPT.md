@@ -431,3 +431,17 @@ CRASH, REOPEN, DISCARD
 - Resume from the furthest completed step: the manifests are the state, so don't redo intake.
 - QAQC (with QAQC_SWARM_PROMPT.md) [O50/Q29]: sheet_tool accepts swarm-data junction targets, so QAQC project folders
   may stay junctions; reviewers give rect_quality "approximate" and the markup-locator confirms rects with `check`.
+24. 24-071 Ocean South move, run 20261125-OSM (2026-11-26 roll-in, LESSONS R135-R143, O58-O60, retro/20261125-OSM.md):
+    a. Run start (O59/O60): one codeFile probe after confirming tools/patch_revit_mcp.py --codefile-only --check (a
+       missing patch needs Jeremy's /mcp reconnect); list the tools the run needs (ArtifactData, Agent, Write, ChatGPT)
+       and ask Jeremy once to add missing allow rules with /permissions (never edit settings files yourself: the
+       classifier refuses it). Prechecks record script AND cleanup. Do not edit tools/ or hooks mid-run; after any
+       toolchain change re-run every queued precheck in one batch before the next writer.
+    b. Gate (O58): per sheet group, the links and model geometry its views need; exclude or mark "cannot match" before
+       scripting (site sheets needing other links; isometrics/risers without pipes).
+    c. Plot early (R140): first source-vs-target PDF compare right after sheets + annotation, before view graphics,
+       cleanup and more syncs; verify content, not counts.
+    d. Root causes (R141): a scout digest is a hypothesis; a measure script on the exact views decides before a fix task.
+    e. Workflows: when Jeremy asks for a workflow, put the serial Revit chain (writers, verifier, revit-ops sync,
+       exports) in pipeline order with the offline prechecks/visuals in parallel; a failed cached step replays on
+       resume, so change that step's prompt to force a re-run.

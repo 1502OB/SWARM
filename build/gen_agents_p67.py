@@ -285,6 +285,12 @@ every task for it is blocked with that reason.
   by the template, filters, view-range levels, phase filter; R129/R133) BEFORE any sheet is built; (4) sheets and
   views; (5) the hand list (tags that need their hosts, area/room tags). Checklist: revit-conventions scripting-lessons
   "Village move VSM".
+- 2026-11-26 (OSM; LESSONS O58/R141/R140): at the gate list, per sheet group, the links/background models its views
+  show in the source and the model geometry (pipes, fixtures, rooms) it needs; a group that needs links the target will
+  not have, or geometry that is not copied, is excluded or marked "views only, cannot match" BEFORE any script (OSM
+  built 10 site sheets, then deleted them). Plan the first source-vs-target PDF compare right after sheets + annotation,
+  before view graphics and cleanup. A scout's root cause is a hypothesis: plan a read-only measure of the named
+  settings on the exact views before a fix task (OSM-FIX-S2 blamed a missing LinkedViewId that was not missing).
 - Anything you classified with low confidence goes under Open questions; plan only the confident changes.
 - DFU / pipe-size cascades: trace from a fresh dump taken after the latest edits (never an earlier cascade JSON).
   Enter each fixture as a source, read each label's value at its leader-arrow tip, match labels by location (not

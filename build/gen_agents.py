@@ -726,6 +726,29 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
        * A view-range level the target lacks is a hand item in the dry run, never a guess (R133).
        * The dry run's FailuresProcessing records WARNINGS as well as errors; GO needs both at 0 (R134: a duplicated
          group type 'Setback (Don't Delete) 2' surfaced only after commit).
+       * 2026-11-26 (OSM, LESSONS R135-R143; 24-071 Ocean South move 20261125-OSM, scripting-lessons "Ocean South move OSM"):
+         start from the previous move's FINAL scripts (library/revit/ or the run's last versions), not its first ones.
+         Duplicate Types (R135): every cross-document CopyElements script subscribes UIApplication.DialogBoxShowing and
+         answers Dialog_Revit_PasteSimilarSymbolsPaste (or a message with "already exist but are different") with
+         OverrideResult(1) = keep destination types, counts auto_ok in the return, logs every other dialog (unknown in a
+         dry run = NO_GO) and unsubscribes in finally; Jeremy never clicks it.
+         Levels (R136): CopyElements of Levels/Groups also copies the scope boxes they reference: copy per kind, scope
+         boxes first, diff new volume elements per call, re-point or clear the level's Scope Box, delete strays in the
+         same transaction; log a failed copy-all's exception message. Copy the host GRIDS with the levels (R142).
+         Viewports (R137): after copying a drafting/legend/schedule view, Regenerate before Viewport.Create, null-check
+         with one retry, one SubTransaction per non-plan viewport (failure = HAND line, failed stays 0).
+         Crops (R138): find a plan view's crop region element by FilteredElementCollector(document, view.Id) +
+         OST_CropBoundary, else the id-set difference with CropBoxVisible off/on after Regenerate, never
+         GetDependentElements; log each strategy's count.
+         Schedules (R139): move sticky/text schedules by CopyElements of the ViewSchedule, then
+         ScheduleSheetInstance.Create at the source point and delete the old one; never rebuild header cells; count
+         placements through ScheduleSheetInstance (GetAllPlacedViews misses them).
+         Sheet/view parameters (R128 extended): one resolver in every script: exact case, else the single
+         case-insensitive match bound to the category, else NO_GO; report the resolved name.
+         View ranges (R143): set a range copied by level name only if the absolute elevations still satisfy
+         top >= cut >= bottom >= depth; each view in its own SubTransaction with readback; a throw = HAND with both elevations.
+         Every script that changes settings writes a full-precision restore.json before its Transaction and its cleanup
+         restores from it (a no-op cleanup fails precheck).
      Also write {SCRIPTS}/<task-id>.cleanup.cs that deletes exactly the created elements, taking their ids from
      `parameters` (string ids), and returns what it deleted.
 """
@@ -1017,6 +1040,11 @@ Load the `revit-conventions` skill first.
   so Jeremy can watch; after a timeout, once the dialog is cleared, read {MAN}/<task>.<mode>.<requestId>.result.txt and
   rewrite write.json from it with result_source "file" (VSM-LOAD v6 stayed "inferred"). A missing or stale precheck
   (script or expected.json changed) is NOT_RUN "precheck stale": the orchestrator re-runs script-checker, never you.
+- 2026-11-26 (OSM; LESSONS R135/R142/O59): cross-document copy scripts answer the Duplicate Types dialog themselves
+  (return line 'dlg auto_ok=<n> ids=[...]'): an id marked LEFT or unknown in a dry run is NO_GO. 'Grid is slightly off
+  axis' warnings appear only after commit when grids are copied: report post-commit warnings by description and
+  compare with the source model's count, not with 0. The gate's precheck must list every file you send (script AND
+  cleanup); after a tools/ change the whole queue needs fresh prechecks (exit 3): report NOT_RUN, never patch it.
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}
@@ -1234,6 +1262,10 @@ anything in AutoCAD.
   note "unverifiable: <what was checked instead>". Never mark an inferred property as a plain pass.
 - Write {MAN}/<task-id>.verify.json: run_id, task_id, phase ("build" or "cleanup"), status, items:[{{id, check,
   pass:true|false|null, observed:{{...}}, note}}], overall_pass, tool_calls.
+- 2026-11-26 (OSM; LESSONS R140): for a sheet/view move compare CONTENT per viewport against the source, not counts:
+  schedule header + body cell text, owned element count per view, grid names per view, link LinkedViewId and visible
+  categories. An item checked by counts only is null "PASS_COUNTS_ONLY: content not compared" (the OSM API verifies
+  passed while 16 P0 sheets printed empty schedules).
 - Your reply: the status (PASS / PASS_API_ONLY / FAIL) and the list of failed item ids. Nothing else.
 
 {HARDEN_VERIFIER}

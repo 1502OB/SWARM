@@ -56,6 +56,9 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
 - Moving sheets/views between models: follow the checklist in scripting-lessons "Village move VSM": Jeremy's line
   weights / object styles transfer first, LOAD of types, parameters and keynote settings, a view-graphics task before
   any sheet (R125-R134).
+  2026-11-26 (OSM, R135-R143): cross-document copies auto-answer Duplicate Types (OverrideResult(1)); copy scope boxes
+  and host grids with the levels; copy sticky schedules as ViewSchedules; compare a moved set with the source PDFs
+  right after the sheets are built, by content not counts; checklist additions in scripting-lessons "Ocean South move OSM".
 
 ## Revision clouds via the API
 - Draw the boundary loop **CLOCKWISE**: bottom-left → top-left → top-right → bottom-right → back to bottom-left.

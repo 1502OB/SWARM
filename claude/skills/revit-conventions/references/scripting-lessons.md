@@ -407,3 +407,37 @@ Plan these as LOAD/STANDARDS tasks BEFORE the sheet build; the ones marked [hand
 14. Link: type, position, workset; arch background views the plan views follow.
 15. Cleanup of the target's template content last (sheets/views not on the new sheets), keeping view templates, browser views, and levels the target needs; the active view ({3D}) cannot be deleted.
 16. Verify order: verifier (counts, params, alignment), export, visual-verifier on every sheet (Q25), then the manual list for Jeremy; sync after each verified batch (O35).
+
+## Ocean South move OSM lessons (2026-11-26 roll-in; swarm/LESSONS.md R135-R143, O58-O60; run 20261125-OSM, PLMB-24220-R25 -> OCEANSOUTH)
+- Duplicate Types (supersedes the R125 'Jeremy clicks OK' wording): subscribe UIApplication.DialogBoxShowing for the
+  whole run; DialogId Dialog_Revit_PasteSimilarSymbolsPaste (or message "already exist but are different") ->
+  OverrideResult(1) (keep destination types); count auto_ok; log others; unknown in a dry run = NO_GO; unsubscribe in
+  finally. OSM: auto_ok=6 on LOAD, 0 timeouts (Village had 4) (R135).
+- CopyElements of Levels (and Groups) drags in the scope boxes they reference as new elements: copy per kind, scope
+  boxes first, diff new volume elements per call, re-point/clear the level Scope Box, delete strays; record a failed
+  copy-all's message; expected.json lists only the scope boxes the copied views use (R136).
+- Viewport.Create returns null (no throw) for a view just copied across documents: Regenerate, null-check, retry once,
+  one SubTransaction per non-plan viewport, failure = HAND line (R137).
+- Crop region element of a view made in the same transaction: GetDependentElements returns 0; use a view-scoped
+  collector (OST_CropBoundary) or the id-set difference with CropBoxVisible off/on after Regenerate; log each count (R138, amends R23).
+- Sticky/text schedules: CopyElements the ViewSchedule, place a new ScheduleSheetInstance at the source point/rotation,
+  delete the old; rebuilding lost every header cell's text (49 schedules, 16 P0 sheets printed empty frames).
+  GetAllPlacedViews misses ScheduleSheetInstances (R139, amends R96).
+- Verify content, not counts: per viewport schedule cell text, owned element counts, grid names, link settings; and
+  run the first source-vs-target PDF compare right after sheets + annotation, before view graphics/cleanup (R140).
+- A scout's root cause is a hypothesis: measure the named settings on the exact views before scripting a fix; a
+  measurement beats a digest (OSM-FIX-S2 'missing LinkedViewId' was wrong) (R141).
+- Copy host grids in LOAD (checklist item 2) on the source workset name; 'Grid is slightly off axis' warnings show
+  only after commit: compare with the source count (R142).
+- View range copied by level name onto a level with another elevation can be invalid: check top>=cut>=bottom>=depth
+  with absolute elevations; per-view SubTransaction + readback; throw = HAND with both elevations (R143, extends R133).
+- Gate (O58): per sheet group list the links and model geometry its views need; site/overall sheets showing other
+  buildings' links, isometrics/risers/enlarged pipe views cannot match in a sheets-and-views move.
+
+Cross-document sheet move checklist additions (OSM):
+17. Duplicate Types auto-OK handler in every copying script (R135).
+18. Scope boxes and host grids copied with levels; stray scope boxes deleted (R136/R142).
+19. Sticky schedules copied as ViewSchedules, never rebuilt (R139).
+20. Links/geometry each sheet group needs settled at the gate; groups that cannot match are excluded (O58).
+21. First PDF compare after sheets + annotation; verify by content (R140).
+22. Settings-changing scripts write a full-precision restore.json; cleanup restores from it.

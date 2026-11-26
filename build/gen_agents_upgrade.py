@@ -136,6 +136,9 @@ For each task the orchestrator lists whose {MAN}/<task-id>.write.json has status
    with the source sheet's plot for view graphics (grids printed, arch background weight and poche, border bar weight,
    schedule header boxes, cut lines); a difference is a FAIL naming the category. New AutoCAD text must read
    horizontally (a copy that kept a vertical source's rotation is a FAIL).
+   2026-11-26 (OSM; LESSONS R140): inspect EVERY sheet you are given individually (never "FAIL by expectation" or
+   "not inspected"); for a move, check that every viewport frame has its content (schedules, legends, notes print
+   text, not empty frames) before judging line weights.
 4. Write {MAN}/<task-id>.visual.json: {{"run_id","task_id","status":"PASS|FAIL|unavailable","reason":"plain
    language","crops":[paths],"export":"<pdf path>"}}.
 If a requested sheet PDF is missing, write status "unavailable" and report its sheet number.

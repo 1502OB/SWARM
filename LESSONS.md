@@ -620,3 +620,34 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
   build/gen_agents_qaqc.py, tools/xl_ole.ps1 + claude/hooks/excel_bash_guard.py (X6).
 - Still open: R46 (roof drain family connector, Jeremy); P12 (22-022) text that does not plot; first live run with
   codeFile and with L16 in force (older scripts in scripts/ fail L16; only new versions must pass).
+
+## 2026-11-25 run 20261125-OVV78 (24-054 Oak Valley Village, RFI 78, AutoCAD P130)
+- A65: Scout/plan from a plot of the CURRENT DWG (publish a before-plot first), not the last issued PDF. The 11-24 DWG already had the grid-2 main and a sub-meter removed by hand; calibrating from the July Bulletin 1 PDF sent 3 scouts hunting for entities that no longer existed.
+- A66: Whole-model searches: iterate vlax-for ModelSpace + GetBoundingBox; ssget fence/crossing only sees on-screen objects (CTAB was a paper layout) and group-10 filters miss OCS objects.
+- A67: Saved originals for CHECK must keep full precision (rtos/vl-princ with 8 decimals, not vl-prin1-to-string 6 sig. digits) or CHECK false-fails on edited labels (T3).
+- A68: Label clouds wrap the whole label (size + WSFU lines); cloud copied leaders by their text box; cap symbols >= 1/4in on paper (24in model at 1:96).
+- O43: acad-writer needs the snapshot path given explicitly when it lives in the project folder (it looked in swarm/snapshots/).
+- O44: Task ids must match <prefix>-R<n>-T<m> (OVV-R78-T0); 'PUB0' style ids are rejected by the writer.
+
+## 24-071 Ocean South move, run 20261125-OSM (2026-11-26, retro/20261125-OSM.md)
+- R135: Cross-document CopyElements scripts answer the Duplicate Types dialog (Dialog_Revit_PasteSimilarSymbolsPaste) with DialogBoxShowing OverrideResult(1), count auto_ok, unsubscribe in finally; Jeremy never clicks. Supersedes the R125 'Jeremy clicks OK' wording. (OSM LOAD A3 auto_ok=6, 0 timeouts)
+- R136: CopyElements of Levels/Groups drags in referenced scope boxes as new elements: copy per kind, scope boxes first, diff new volume elements, re-point/clear the level Scope Box parameter, delete strays; log the copy-all exception message. (OSM-LOAD-T1 debug c1)
+- R137: Viewport.Create can return null (no throw) for a view just copied across documents: Regenerate first, null-check with a retry, one SubTransaction per non-plan viewport, failure = HAND line. (OSM-SHT-T1 debug c2)
+- R138: Find a plan view's crop region element by a view-scoped collector (OST_CropBoundary) or the CropBoxVisible off/on id-set difference, not GetDependentElements; report each strategy's count. Amends R23. (OSM-SHT-T1 debug c3 + ChatGPT)
+- R139: Text/sticky schedules move by CopyElements of the ViewSchedule (rebuilt ones lose header text); count placements via ScheduleSheetInstance. Amends R96. (OSM-FIX-T1 A, FIX-S1)
+- R140: A sheet-move verify compares content per viewport (schedule cell text, owned element counts, grid names, link settings) and the first PDF compare happens right after the sheet stage, before VG/cleanup/syncs; counts-only is PASS_COUNTS_ONLY. Recurs from VSM. (OSM visual a1)
+- R141: Scout root causes are hypotheses: measure source vs target on the exact views with a read-only script before a fix is scripted; the measurement beats a conflicting digest. Extends Q9, R83. (OSM-FIX-S1/S2, FIX-T2)
+- R142: LOAD copies host grids with the levels; grid 'slightly off axis' warnings show only after commit, compare to the source count. Extends R134. (OSM-FIX-T1 B (15 warnings, 16/18 grids))
+- O58: At the gate list per sheet group the links and model geometry the views need; groups needing links the target lacks or geometry not being copied are excluded or 'cannot match' before scripting. (OSM site sheets (10 built, then deleted), C-P4.00)
+- O59: Run start: codeFile probe + reconnect; precheck records script and cleanup; no tools/ edits mid-run; after one, re-precheck all queued scripts in one batch. Extends O54. (OSM LOAD, SHT B NOT_RUN x3)
+- O60: Run start: list the tools the run needs (ArtifactData, Agent, Write, ChatGPT) and ask Jeremy to add allow rules via /permissions; never edit settings.local.json. (OSM tracker error 7)
+
+## 2026-11-26 roll-in: OSM retro (24-071 Ocean South move 20261125-OSM)
+- R135-R142, O58-O60 above plus R143 (view range on a level that exists with another elevation: check absolute
+  elevations, per-view SubTransaction, HAND with both elevations; OSM-VG-T1 A2) rolled into: scripter (R135-R139,
+  R142-R143, R128 resolver, restore.json), revit-writer (R135/R142/O59), verifier (R140), visual-verifier (R140),
+  revision-planner (O58/R140/R141), revit-conventions SKILL.md + scripting-lessons "Ocean South move OSM" (checklist
+  17-22), MARKUP_SWARM_PROMPT 24 (O59/O60/O58/R140/R141, workflows).
+- Open: real cause of the 9 Reef Tower plan differences (arch link version?) and the ~100 missing section/callout
+  markers; R125 'Jeremy clicks' wording is superseded by R135.
+- Files: build/lessons_2026-11-26.py.
