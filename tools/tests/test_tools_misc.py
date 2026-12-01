@@ -181,6 +181,27 @@ def test_visual_crop_old_cli_still_works():
     assert "after" in json.loads(r.stdout), r.stdout
 
 
+# ---- bookmark_set: title-block number (largest font) beats cross-references printed after it
+def test_bookmark_set_ignores_cross_references():
+    import pymupdf
+    d = Path(tempfile.mkdtemp(prefix="swbm_"))
+    src, out, names = d / "set.pdf", d / "out.pdf", d / "names"
+    doc = pymupdf.open()
+    for num, title in (("P-P0.00", "GENERAL NOTES"), ("P-P1.01", "PLAN B3")):
+        pg = doc.new_page(width=1000, height=700)
+        pg.insert_text((50, 60), "SHEET INDEX P-P0.00 P-P1.01", fontsize=8)
+        pg.insert_text((850, 670), num, fontsize=30)                         # title block number
+        pg.insert_text((50, 690), "REFER TO SHEET P-P0.00 FOR LEGEND", fontsize=8)  # last in the text stream
+        (names / num).mkdir(parents=True)
+        (names / num / f"Sheet-{title}.pdf").write_bytes(b"")
+    doc.save(str(src))
+    r = subprocess.run([sys.executable, str(TOOLS / "bookmark_set.py"), str(src), str(out), str(names), "P-P"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and "PROBLEM" not in r.stdout, r.stdout + r.stderr
+    toc = [t[1] for t in pymupdf.open(str(out)).get_toc()]
+    assert toc == ["P-P0.00 - GENERAL NOTES", "P-P1.01 - PLAN B3"], toc
+
+
 # ---- lsp_dryrun
 def test_dryrun_from_live_copies_read_only_source():
     d = Path(tempfile.mkdtemp(prefix="swlive_"))
