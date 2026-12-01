@@ -441,3 +441,51 @@ Cross-document sheet move checklist additions (OSM):
 20. Links/geometry each sheet group needs settled at the gate; groups that cannot match are excluded (O58).
 21. First PDF compare after sheets + annotation; verify by content (R140).
 22. Settings-changing scripts write a full-precision restore.json; cleanup restores from it.
+
+## Parking move VPK + pipe copy VPP (2026-11-30 roll-in; swarm/LESSONS.md R144-R157, O61-O64; runs 20261130-VPK and 20261130-VPP, PLMB-24220-R25 -> VILLAGE)
+- Workset preflight: fail only when Workset.Owner is another user; an unowned workset is writable (Revit borrows on
+  edit). Requiring IsEditable NO_GO'd VPK-LOAD-T1 on 'X-SHARED LEVEL & GRIDS' (R144, extends R42).
+- Warnings: write the TOTAL (get_warnings total / GetWarnings().Count) after the commit in a separate call; a commit
+  that reports failureTotal > 0 is reconciled with it. VPK-LOAD wrote 0 over 15; VPP reported a sample of 15 for 84 (R145, extends R52).
+- Sections across documents: CreateSection from the source CropBox gave a mirrored frame (ViewDirection wrong); the
+  box rotated 180 deg about Y (BasisX/BasisZ, Min/Max X and Z negated and swapped) matched. The new section also sat
+  8-51 ft off: move the section viewer element to the source origin, then set CropBox (method that worked, residual
+  0.001 ft); verify direction, origin, world box and far clip (R146).
+- Annotation with a type clash: copy it with the destination type (Duplicate Types auto-OK keeps it); VPK stage B
+  skipped 34 (match-line groups, RD-HATCH, a text type) and needed a fix task. Detail group types come out as
+  'X 2'/'X 3': list a merge hand item (R147, extends R132).
+- TextNotes in a 3D view do not copy view-to-view across documents ("view cannot be used as a source"): recreate with
+  TextNote.Create (type by name, text, width, leaders) and compare with the source (R148).
+- Tag types: LOAD copies every tag type the moved views' tags use (ROOF_AREA_TAG_R20 was missing: 31 tags waited for a
+  second fix task); tag scopes find the host level from LevelId, the reference level or the Schedule Level parameter
+  (2 fixtures had only Schedule Level: 85 counted vs 87 real) (R149).
+- Dry-run probes test existence: a probe that read IsFilterApplied on a filter the rollback removed threw and reported
+  a false ROLLBACK_FAILED. Missing id = rolled back; probe in its own try/catch; same collector as the script (R150).
+- 3D viewports with crop off: box centres differ between documents (extent follows visible content); VPK placed the
+  P2 isometrics off the sheet. Align by a model point: View.GetModelToProjectionTransforms() then
+  Viewport.GetProjectionToSheetTransform(), source minus target, SetBoxCenter; check a second point (R151, extends R87).
+- Family cleanups: Document.Delete of a Family deletes its placed instances too. Simulate each Delete in a rolled-back
+  SubTransaction and refuse any cascade beyond the listed ids, their symbols and the pipe/fitting centerline categories
+  (OST_PipeCurvesCenterLine -2008045, OST_PipeFittingCenterLine -2008072) (R152).
+- Kept families: template families that differ from the source only in IfcGUID / Workset / Company_ID (+2 params) are
+  kept (LOAD lists them; kept.txt final before the first COPY dry run). The pairing key reduces BOTH documents' family
+  names to the kept stem: VILLAGE already had 'BEND - PVC - SCH 40 - DWV1' and the copy mapped onto it (6 HARD
+  'TYPE DIFFERS' at d=0 until v2). The renamed-duplicate guard covers nested families (R153).
+- Run flags come from the scout: level-hosted elements need allowdev, the gap budget allowgaps=<n>; put them in the
+  task brief (R154).
+- Pipe copies per level group (~250 elements, bottom up) with map json per group and cross-group join repair: VPP
+  757 elements in 3 groups, 677 joins, 31 repaired across groups, 0 lost, max shift 0.008 ft; OSP's one 1487-element
+  batch rolled back unexplained. Flow-calculation warnings (about one per copied system) are expected (R155).
+- Per-view workset visibility is part of view graphics: R25 views hid pipes (workset visibility) that VILLAGE showed
+  after the copy; VG copies it by workset NAME and verify compares visible counts per view (R156, extends R33).
+- Tag compares check LeaderEndCondition only when HasLeader is true (R157).
+
+Cross-document move / model copy checklist additions (VPK, VPP):
+23. Workset guard = owned by another user only (R144).
+24. Tag types of the moved views' tags in LOAD; host level by LevelId / reference / Schedule Level (R149).
+25. Sections: 180-deg frame candidate + viewer move + full readback (R146); 3D crop-off viewports by model point (R151).
+26. Type clashes copy with destination types; 3D view text recreated (R147/R148).
+27. Gate: grid labels source vs target links, routing preferences (default keep target), copy groups, run flags (O61, R154, R155).
+28. Kept families final before COPY; kept-stem key on both documents; cleanup simulates deletes (R152/R153).
+29. Per-view workset visibility copied; visible-count compare per view (R156).
+30. Warnings as totals; probes by existence with the script's collector (R145/R150).

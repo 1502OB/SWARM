@@ -749,6 +749,29 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          top >= cut >= bottom >= depth; each view in its own SubTransaction with readback; a throw = HAND with both elevations.
          Every script that changes settings writes a full-precision restore.json before its Transaction and its cleanup
          restores from it (a no-op cleanup fails precheck).
+       * 2026-11-30 (VPK + VPP, LESSONS R144-R157; 24-071 parking sheets + parking pipes into VILLAGE,
+         scripting-lessons "Parking move VPK + pipe copy VPP"):
+         Worksets (R144): a preflight fails only when another user owns the workset (Workset.Owner / GetCheckoutStatus);
+         an unowned workset is writable (Revit borrows), never require IsEditable.
+         Sections (R146): ViewSection.CreateSection from another document's CropBox comes out mirrored: also try the
+         box rotated 180 deg about Y (BasisX/BasisZ and Min/Max X,Z negated), keep the candidate whose ViewDirection AND
+         RightDirection match, then move the section's viewer element to the source origin and set CropBox; read back
+         direction, origin, world box and far clip; a miss puts want/got vectors in the HAND line.
+         Annotation (R147/R148/R149): a type clash is copied with the destination type (Duplicate Types auto-OK), never
+         skipped; text in a 3D view is recreated with TextNote.Create (bulk copy says "view cannot be used"); LOAD copies
+         every tag type the moved views' tags use (Detail Item / Area / keynote / MEP tags) before annotation.
+         Rollback probes (R150): test existence (GetElement == null, counts) of ids the dry run created; a missing id
+         means rolled back, the probe has its own try/catch; count with the same collector the script used.
+         3D viewports with crop off (R151): align by one model point through View.GetModelToProjectionTransforms() then
+         Viewport.GetProjectionToSheetTransform() (source minus target), never box centres.
+         Family cleanups (R152): simulate each Delete in a rolled-back SubTransaction; any cascade beyond the listed ids,
+         their own symbols and the pipe centerline categories = CLEANUP_REFUSED (placed instances die with a family).
+         Kept families (R153): the renamed-duplicate guard (name + digits or '(n)') covers every new family incl. nested
+         ones; the pairing key reduces BOTH documents' family names to their kept.txt stem (a template 'X1' that already
+         exists in the target pairs with the source 'X'); report strict-equal and kept-stem pairs separately.
+         Pipe copies (R155): one level group per call (about 250 elements), map json per group, cross-group join repair
+         to earlier groups' maps, FailuresProcessing captured through Commit. Tag scopes (R149): a host's level is
+         LevelId, the reference level or INSTANCE_SCHEDULE_ONLY_LEVEL_PARAM.
      Also write {SCRIPTS}/<task-id>.cleanup.cs that deletes exactly the created elements, taking their ids from
      `parameters` (string ids), and returns what it deleted.
 """
@@ -1045,6 +1068,12 @@ Load the `revit-conventions` skill first.
   axis' warnings appear only after commit when grids are copied: report post-commit warnings by description and
   compare with the source model's count, not with 0. The gate's precheck must list every file you send (script AND
   cleanup); after a tools/ change the whole queue needs fresh prechecks (exit 3): report NOT_RUN, never patch it.
+- 2026-11-30 (VPK/VPP; LESSONS R145/R154/O63): warnings are the TOTAL (get_warnings total or GetWarnings().Count) read
+  in a separate call after the commit, never the length of a returned sample; if the commit return says
+  failureTotal > 0, reconcile it with that total (never write post_warnings 0 over it). pre_warnings = the previous
+  task's real post_warnings. Run flags (allowdev, allowgaps=<n>) come from the task brief / task.json, never from
+  memory; a NO_GO line that names a flag goes back to the orchestrator. A dry-run-only task (held for Jeremy) is
+  recorded as status "skipped" with reason "dry run only, held for Jeremy" and COUNTS done=0 (never "success").
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}
@@ -1266,6 +1295,11 @@ anything in AutoCAD.
   schedule header + body cell text, owned element count per view, grid names per view, link LinkedViewId and visible
   categories. An item checked by counts only is null "PASS_COUNTS_ONLY: content not compared" (the OSM API verifies
   passed while 16 P0 sheets printed empty schedules).
+- 2026-11-30 (VPP; LESSONS R156/R157/O62): after a model-element copy compare, per sheet view, the count of copied
+  categories VISIBLE in the view (FilteredElementCollector(doc, viewId)) in source and target; a difference is an
+  item for Jeremy (R25 hid pipes by per-view workset visibility that VG did not copy). A tag-twin compare checks
+  LeaderEndCondition only when HasLeader is true. "No collateral" items compare with baseline counts from the
+  snapshot / scout; with no baseline say "needs a baseline count", not a bare null.
 - Your reply: the status (PASS / PASS_API_ONLY / FAIL) and the list of failed item ids. Nothing else.
 
 {HARDEN_VERIFIER}

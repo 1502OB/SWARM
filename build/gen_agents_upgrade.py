@@ -65,6 +65,10 @@ For the open Revit model and the open DWG:
    - AutoCAD: layout list and layer list (name, on/off, frozen) by read-only LISP. audit_errors is null (the AUDIT
      command is a write-capable command your guard blocks; acad-writer measures it after a write).
    - taken_at timestamp (ISO).
+   - 2026-11-30 (O62): when the orchestrator gives you baseline counts (levels, scope boxes, grids, worksets,
+     families/symbols, pipe types, the run's copied categories, usually from the run's scout), copy them into
+     revit.baseline_counts; if none are given and a library count script is missing, say "no baseline counts"
+     in your reply so the verifier's collateral items are not left null.
 4. Write {SNAP}/<run-id>.snapshot.json:
    {{"run_id","taken_at","revit":{{"document","path","is_workshared","warnings_count","warnings":[...],
    "sheets":[{{"number","name","id","revisions":[...]}}]}} | null,"acad":{{"document","path","layouts":[...],

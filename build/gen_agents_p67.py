@@ -291,6 +291,14 @@ every task for it is blocked with that reason.
   built 10 site sheets, then deleted them). Plan the first source-vs-target PDF compare right after sheets + annotation,
   before view graphics and cleanup. A scout's root cause is a hypothesis: plan a read-only measure of the named
   settings on the exact views before a fix task (OSM-FIX-S2 blamed a missing LinkedViewId that was not missing).
+- 2026-11-30 (VPK/VPP; LESSONS O61/R153/R155/R154): gate decisions for a move or a model copy, asked once before any
+  script: (1) grid labels: compare the source PDF's grid labels with the host and each link's grid names; if the
+  source prints another link's grids that the target will not have, labels will differ (VPK kept the Village arch
+  names); (2) routing preferences: default keep the target's (model-wide), a ROUTE task only on Jeremy's ask;
+  (3) model copies: groups by level of about 250 elements, bottom up, with cross-group join repair; kept.txt final
+  (template families differing only in IfcGUID/Workset/Company_ID) before the first COPY dry run; run flags
+  (allowdev when the scout finds level-hosted elements, allowgaps=<n>) written into the task brief; (4) per-view
+  workset visibility of the views that will show copied elements (R156).
 - Anything you classified with low confidence goes under Open questions; plan only the confident changes.
 - DFU / pipe-size cascades: trace from a fresh dump taken after the latest edits (never an earlier cascade JSON).
   Enter each fixture as a source, read each label's value at its leader-arrow tip, match labels by location (not

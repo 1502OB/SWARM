@@ -445,3 +445,11 @@ CRASH, REOPEN, DISCARD
     e. Workflows: when Jeremy asks for a workflow, put the serial Revit chain (writers, verifier, revit-ops sync,
        exports) in pipeline order with the offline prechecks/visuals in parallel; a failed cached step replays on
        resume, so change that step's prompt to force a re-run.
+25. 24-071 Parking move + parking pipe copy, runs 20261130-VPK / -VPP (2026-11-30 roll-in, LESSONS R144-R157, O61-O64):
+    a. Gate (O61): ask once, before scripts: grid labels when the source prints another link's grids; routing
+       preferences (default keep the target's, model-wide); copy groups by level (~250 elements); kept.txt final.
+    b. Briefs carry run flags from the scout (R154: allowdev for level-hosted elements, allowgaps=<n>); give the
+       snapshot-taker the scout's baseline counts (O62).
+    c. Warnings you state are totals re-read after each sync (R145); a held dry-run task is not "success" (O63).
+    d. Prechecks (O64): writer_guard only lets script-checker write <task>.precheck.json, so a v2 precheck overwrites
+       the v1 FAIL record: copy the old file aside (<task>.precheck.v1.json) yourself before re-prechecking.

@@ -59,6 +59,11 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   2026-11-26 (OSM, R135-R143): cross-document copies auto-answer Duplicate Types (OverrideResult(1)); copy scope boxes
   and host grids with the levels; copy sticky schedules as ViewSchedules; compare a moved set with the source PDFs
   right after the sheets are built, by content not counts; checklist additions in scripting-lessons "Ocean South move OSM".
+  2026-11-30 (VPK + VPP, R144-R157): unowned worksets are writable; cross-document sections need the 180-deg frame and
+  a viewer move; type clashes copy with the destination type; tag types load with the views; 3D crop-off viewports
+  align by GetModelToProjectionTransforms + GetProjectionToSheetTransform; family cleanups simulate deletes; kept-stem
+  keys on both documents; pipe copies per level group; warnings are totals, not samples. Details and checklist
+  23-30 in scripting-lessons "Parking move VPK + pipe copy VPP".
 
 ## Revision clouds via the API
 - Draw the boundary loop **CLOCKWISE**: bottom-left → top-left → top-right → bottom-right → back to bottom-left.

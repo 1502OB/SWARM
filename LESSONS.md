@@ -651,3 +651,31 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 - Open: real cause of the 9 Reef Tower plan differences (arch link version?) and the ~100 missing section/callout
   markers; R125 'Jeremy clicks' wording is superseded by R135.
 - Files: build/lessons_2026-11-26.py.
+
+## 24-071 Parking move (run 20261130-VPK) and parking pipe copy (run 20261130-VPP) (2026-11-30, retro/20261130-VPK.md, retro/20261130-VPP.md)
+- R144: Workset preflight fails only when another user owns the workset; an unowned workset is writable (borrowing), never require IsEditable. Extends R42. (VPK-LOAD-T1 A1)
+- R145: Warnings = the total (get_warnings total / GetWarnings().Count) read after the commit in a separate call, reconciled with a commit failureTotal; never 0 over failures, never a sample length. Extends R52. (VPK-LOAD-T1 post 0 vs 15; VPP sample 15 vs 84)
+- R146: Cross-document CreateSection from the source CropBox is mirrored: try the 180-deg-about-Y frame, keep the one whose ViewDirection and RightDirection match, move the viewer element to the source origin, then set CropBox; read back direction, origin, world box, far clip. (VPK-SHT-T1 P2 debug c1, VPK-FIX-T1 A)
+- R147: Annotation type clashes copy with the destination type (Duplicate Types auto-OK), never skipped; detail group types 'X 2'/'X 3' go on a merge hand list. Extends R132. (VPK-SHT-T1.B P1, FIX-T1 B)
+- R148: TextNotes in a 3D view cannot be copied view-to-view across documents ("view cannot be used"): recreate with TextNote.Create and compare with the source. (VPK-SHT-T1.B P2, FIX-T1 C)
+- R149: LOAD copies every tag type the moved/copied views' tags use; tag scopes take the host level from LevelId, the reference level or the Schedule Level parameter. (VPK-FIX-T2 ROOF_AREA_TAG_R20; VPP-TAG 85 vs 87)
+- R150: Post-rollback probes test existence (GetElement == null, counts) with the script's own collector; a missing id is rolled back; the probe has its own try/catch. Extends R77/R86. (VPK-VG-T1 A1 false ROLLBACK_FAILED; VPP LOAD fam 171 vs 176)
+- R151: 3D viewports with crop off align by a model point through View.GetModelToProjectionTransforms() and Viewport.GetProjectionToSheetTransform(), never box centres. Extends R87, R82. (VPK-FIX-T3)
+- R152: Family cleanups simulate each Delete in a rolled-back SubTransaction and refuse any cascade beyond the listed ids, their symbols and the pipe centerline categories (a family delete takes its placed instances). Extends R75, R101. (VPP-LOAD-T1 v1 precheck)
+- R153: Kept families: template families differing only in IfcGUID/Workset/Company_ID are kept (kept.txt final before COPY); the pairing key uses the kept stem on BOTH documents; the renamed-duplicate guard covers nested families. (VPP-COPY-T1 A dry run 1, LOAD v1 precheck)
+- R154: Run flags (allowdev, allowgaps=<n>) come from the scout into the task brief; a NO_GO names the flag that would allow the item. (VPP-COPY-T1 A dry run 1, 5 level-hosted fixtures)
+- R155: Copy pipe networks per level group (~250 elements, bottom up) with per-group maps and cross-group join repair; one batch over ~500 needs a reason and FailuresProcessing captured through Commit. (VPP 757 in 3 groups, 0 joins lost; OSP NRRT 1487 rolled back)
+- R156: View graphics include per-view workset visibility (by workset name); a model copy's verify compares visible counts per sheet view between source and target. Extends R33, R129. (VPP visual: R25 hid pipes VILLAGE showed)
+- R157: Tag compares check LeaderEndCondition only when HasLeader is true. (VPP-TAG-T1 verify I5)
+- O61: Gate questions for a move/copy: grid labels when the source prints other links' grids; routing preferences (default keep the target's); copy groups; kept list. Extends O58. (VPK-GRD-T1 dropped; VPP-ROUTE held)
+- O62: snapshot-taker records baseline counts (levels, scope boxes, grids, worksets, families/symbols, pipe types, copied categories) given by the orchestrator from the scout; a count library script is still missing (open). (VPP snapshot)
+- O63: A dry-run-only task held for Jeremy is written as status "skipped" with reason "dry run only", COUNTS done=0; write.schema has no "dry_run" status (open: add one). (VPP-ROUTE-T1)
+- O64: writer_guard lets script-checker write only <task>.precheck.json, so a v2 precheck overwrote the v1 FAIL: the orchestrator copies the old file aside first; open: allow <task>.v<n>.precheck.json in writer_guard (Jeremy's call). (VPK, VPP prechecks)
+
+## 2026-11-30 roll-in: VPK + VPP retros (24-071 parking sheets + parking pipes into PLMB-24220-VILLAGE)
+- R144-R157, O61-O64 above rolled into: scripter (R144, R146-R153, R155), revit-writer (R145, R154, O63), verifier
+  (R156, R157, O62), revision-planner (O61, R153-R156), snapshot-taker (O62), revit-conventions SKILL.md +
+  scripting-lessons "Parking move VPK + pipe copy VPP" (checklist 23-30), MARKUP_SWARM_PROMPT 25.
+- Open: library count script for baselines (O62); write.schema "dry_run" status (O63); writer_guard versioned
+  precheck names (O64, Jeremy); OSP New Reef + Reef Tower copy still paused (try R153 + R155).
+- Files: build/lessons_2026-11-30.py.
