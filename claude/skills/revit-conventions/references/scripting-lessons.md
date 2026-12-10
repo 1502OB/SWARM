@@ -100,7 +100,9 @@ Views, templates, links
   `view.SetWorksetVisibility(wsId, WorksetVisibility.Visible)` (template views: on the template) (R33).
 - View templates cannot be View.Duplicate'd (CanViewBeDuplicated = false). Make a copy with
   `viewUsingTemplate.CreateViewTemplate()`, rename it, copy `GetNonControlledTemplateParameterIds()` from the
-  original, and re-point only the target views. Never edit a template shared with other buildings (R36).
+  original, and re-point only the target views. Since 2026-12-09 (Jeremy, 24-071 VCL) a change for one building's
+  views goes into the SHARED template with a preserve step (copy its values onto the other views first, read back),
+  not into a per-building copy (R36/J10 as changed).
 - RevitLinkGraphicsSettings exposes only LinkVisibilityType, LinkedViewId, ViewRange, ObjectStyles, NestedLinks,
   ViewFilterType, ColorFill: no per-category control. "By Linked View" shows whatever the linked view shows (grids
   included). To hide linked grids keep the same LinkedViewId with LinkVisibilityType = Custom and hide OST_Grids in
@@ -492,9 +494,13 @@ Cross-document move / model copy checklist additions (VPK, VPP):
 
 ## Link display RLV + POC exhibit (2026-12-09 roll-in; swarm/LESSONS.md R158-R163, O65-O68; runs 20261130-RLV and 20261203-POC, PLMB-24220-R25)
 - Link display: V/G Revit Links has a TYPE row (RevitLinkType: "Custom" + linked view, link on/off) and instance rows
-  under it. v3 copied instance rows only and the view stayed "By host view". Copy GetLinkOverrides/SetLinkOverrides
-  and IsHidden/HideElements for every non-nested RevitLinkType AND RevitLinkInstance; retarget LinkedViewId by name in
-  the link document; GetLinkOverrides does not carry the hidden state (R158; scripts/R25-LV-T1.v4.cs).
+  under it. v3 copied instance rows only and the view stayed "By host view". CORRECTED 2026-12-09 (24-071 VCL):
+  Get/SetLinkOverrides copies the rows (mode, linked view, phase) but not the V/G halftone or Jeremy's per-link
+  annotation categories (pilot B-P1.03 plotted the arch black with WC-1/L-1/BT-1 tags). Copy with a temp template
+  from the reference view controlling only VIS_GRAPHICS_RVT_LINKS, ApplyViewTemplateParameters on each target, then
+  retarget LinkedViewId by name/level in the link document (last: the apply overwrites the whole row), delete the temp
+  template; pilot one view and compare plots (VCL-VG-T2: 71 edits / 38 views). Hidden state = Element.IsHidden(view)
+  (R158; scripts/R25-LV-T1.v4.cs is superseded for the halftone case).
 - Annotation in a view whose "Show annotation categories" is off is created but invisible: the baseline plot is blank
   and FilteredElementCollector(doc, viewId) counts 0 (visibility, not ownership). Read View.AreAnnotationCategoriesHidden
   first; count with ElementOwnerViewFilter; symbol rotation from GetTransform().BasisX (LocationPoint.Rotation throws)

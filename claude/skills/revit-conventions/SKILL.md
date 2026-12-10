@@ -10,8 +10,9 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   template); hard-code an ElementId found in another model; delete an element without re-reading its id, owner
   view and text/value first; write without a snapshot for the current run id; put a cloud on an issued revision or
   invent a revision; edit an element another user has borrowed (check WorksharingUtils.GetCheckoutStatus in the
-  dryrun: Revit raises an editing-request dialog that blocks the bridge); edit a view template shared with other
-  buildings (make a copy); declare a class in a script (the code is a method body); skip the dry run, or write
+  dryrun: Revit raises an editing-request dialog that blocks the bridge); edit a view template shared by other views
+  WITHOUT a preserve step (copy its values onto the other views first, read back none changed; J10/R36 as changed
+  2026-12-09: Jeremy edits the shared template, no per-building copies); declare a class in a script (the code is a method body); skip the dry run, or write
   geometry/pipes/deletes after a dry run that stopped before Commit (it must commit inside a rolled-back
   TransactionGroup and report failureTotal=0: references/scripting-lessons.md "P71", R47/R54).
 - **Irreversible, and how it is softened:** deletes cannot be undone by cleanup, so the restore point is the ACC
@@ -64,7 +65,8 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   align by GetModelToProjectionTransforms + GetProjectionToSheetTransform; family cleanups simulate deletes; kept-stem
   keys on both documents; pipe copies per level group; warnings are totals, not samples. Details and checklist
   23-30 in scripting-lessons "Parking move VPK + pipe copy VPP".
-  2026-12-09 (RLV + POC exhibit, R158-R163): link display = TYPE row + instance rows; read
+  2026-12-09 (RLV + POC exhibit, R158-R163): link display = TYPE row + instance rows, copied via a temp
+  template + ApplyViewTemplateParameters (Get/SetLinkOverrides loses halftone, corrected 12-09); read
   AreAnnotationCategoriesHidden before annotating; count annotation by ElementOwnerViewFilter; pin label centres
   offline from the live notes block, never search in the script; viewports "like" another gate on model points;
   plain TextNotes are rewritten via TextNote.Text, not line deletes through TextRange. Details in scripting-lessons
@@ -81,6 +83,9 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   2026-12-09 (WA16, R188-R195): meter FU refresh by disconnect/reconnect; no clouds in 3D views (sheet-owned instead);
   cloud merges gate on the verifier's box; annotation that clashes in the dry run is not created; type parameters
   by spec with read-back; HAND-line follow-ups start with a find; recreated fittings verified by role.
+  2026-12-10 (VCL): shared templates are edited with a preserve step (J10/R36 changed by Jeremy); link display copies
+  via temp template + ApplyViewTemplateParameters (R158 corrected); scout what each target template controls (R196);
+  port 8080 is shared by Revit 2025 and 2026: check its owner after Jeremy opens a Revit (O78).
 
 ## Revision clouds via the API
 - Draw the boundary loop **CLOCKWISE**: bottom-left → top-left → top-right → bottom-right → back to bottom-left.

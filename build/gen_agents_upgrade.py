@@ -154,6 +154,10 @@ For each task the orchestrator lists whose {MAN}/<task-id>.write.json has status
    titles; title-block revision rows print in date order (renaming an old revision into a later slot reorders them).
    2026-12-09 (26001 PSD; LESSONS O75): the brief lists every task written to your sheets since the previous plot;
    elements from those tasks are expected-new, not "unidentified" (T13c FAIL was another zone's pipe).
+   2026-12-10 (24-071 VCL; LESSONS O79/R158): a link-display copy is judged on the plot against the reference sheet
+   (arch halftone, link annotation shown/hidden as on the reference); a combined multi-building set lists pages vs
+   bookmarks (tools/bookmark_multi.py). Always write <task>.visual.json: a reading the orchestrator makes by hand does
+   not close a VIS task.
 4. Write {MAN}/<task-id>.visual.json: {{"run_id","task_id","status":"PASS|FAIL|unavailable","reason":"plain
    language","crops":[paths],"export":"<pdf path>"}}.
 If a requested sheet PDF is missing, write status "unavailable" and report its sheet number.

@@ -324,6 +324,10 @@ every task for it is blocked with that reason.
   lives in an xref is two tasks (edit + save the xref DWG; reload + plot the host). At a new plan-check round, list
   every "revised/added/deleted" claim of OUR previous response letter and check it against the live drawing: an
   unmade claim becomes a task and is named in the new letter (DTL: PC#3 claimed 2,240 MBH on P1.01/P4.02; not done).
+- 2026-12-10 (24-071 VCL; LESSONS J10/R36 changed, R196): a view-graphics / link-display / workset change for some
+  views of a template is planned on the SHARED template with a preserve task first (copy its values onto every
+  other view on it, or release the parameter after that copy), never a per-building copy. Plan it from the scout's
+  list of what each target view's template controls, before the view task (VCL found two in dry runs).
 - Anything you classified with low confidence goes under Open questions; plan only the confident changes.
 - DFU / pipe-size cascades: trace from a fresh dump taken after the latest edits (never an earlier cascade JSON).
   Enter each fixture as a source, read each label's value at its leader-arrow tip, match labels by location (not

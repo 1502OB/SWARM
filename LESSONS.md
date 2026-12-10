@@ -116,7 +116,7 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 | R33 | 'Not visible' = check worksets first: hidden-by-default worksets (A-OCEAN NORTH arch link, A-STORM new pipes) with views on UseGlobalSetting. SetWorksetVisibility per view or on our template. | 24-071 R29-link / R29-basis | → scripter, revit-scout, revit-conventions |
 | R34 | Level.Elevation can be survey-based (Elevation Base = Survey Point): internal Z = ProjectElevation (57.66 vs 169.84). Never type elevations; check against an existing element. A scout reported risers '112 ft too high' from the wrong basis. | 24-071 R29-basis.digest.md | → scripter, revit-scout, revit-conventions |
 | R35 | Work-plane-based families: NewFamilyInstance with a SketchPlane reference fails 'on face'; level.GetPlaneReference() works. | 24-071 R29-T2b | → scripter, revit-conventions |
-| R36 | View templates cannot be Duplicate'd: CreateViewTemplate() from a view using it + copy the non-controlled list; never edit a template shared with other buildings (Jeremy). | 24-071 DV-WS-T1; memory new-template-not-shared | → scripter, revision-planner, revit-conventions |
+| R36 | View templates cannot be Duplicate'd: CreateViewTemplate() from a view using it + copy the non-controlled list; CHANGED 2026-12-09 (Jeremy, VCL): edit the SHARED template with a preserve step (copy its values onto the other views first, read back none changed), no per-building copy. | 24-071 DV-WS-T1; VCL-VG-T1 v4/v5; memory new-template-not-shared | → scripter, revision-planner, revit-conventions |
 | R37 | RevitLinkGraphicsSettings has no per-category control: By Linked View shows the linked view's grids. Hide linked grids with Custom + same LinkedViewId + host OST_Grids hidden. Match background views by level ProjectElevation + building prefix, not name. Resolve RevitLinkGraphicsSettings.LinkedViewId in link.GetLinkDocument(), never the host document (26021 ECM-A2-T1 v1: host document.GetElement returned null and .Name threw a bare 'target of an invocation'). | 24-071 BG-T1, GRD-T1/T2; 26021 ECM 2026-11-17 A2-T1 v1 | → scripter, revit-scout, revision-planner, revit-conventions |
 | R38 | ScheduleFilter Contains only on string fields (Level = ElementId rejects it), AND only: tag Comments or filter Equal on the id. | 24-071 P009-T1 attempt 2 | → scripter, revit-conventions |
 | R39 | Schedule titles with dark fill + white text print black-on-dark in grayscale: white cell, black bold text; override flags before SetCellStyle; headings = Body row 0; group header/footer off for count schedules. | 24-071 FMT-T1/T2 | → scripter, revit-conventions |
@@ -328,7 +328,7 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 | J7 | Delete a duplicate label rather than retexting it. Re-read areas he hand-edited before any batch. | Northgate CASCADE_DECISIONS:5,16 | → revision-planner |
 | J8 | Close Excel windows that automation opened. | memory close-excel-when-done | → excel-writer |
 | J9 | Claude syncs Revit itself around write batches (SYNC A / SYNC B), never after a FAIL. | memory revit-sync-authorized | → see R17 |
-| J10 | One building's views need a template change: make a NEW template for them; never edit the shared one. | 24-071 11-05 | → scripter, revision-planner (R36) |
+| J10 | RESCINDED 2026-12-09 (Jeremy: "do not make a new view, change the shared template"): one building's views needing a template change -> change the shared template with a preserve step (R36). Was: make a NEW template. | 24-071 11-05; VCL 12-09 | → scripter, revision-planner (R36) |
 | J11 | Team/transmittal sets are grayscale, true sheet size, combined per building, bookmarked, next to the other disciplines in the Transout folder. | 24-071 11-10 | → prompt 18c |
 | J12 | Civil invert lists: inverts from each building's LOWEST level, gravity line, not the pumped line; estimates are fine when not modeled; cover the whole site. | 24-071 11-10 | reference (tools/c3_poc_list_24071.py) |
 | J13 | Always run independent work at the same time instead of waiting. Only the Revit bridge (one writer or read at a time) and AutoCAD IPC are serial. Everything else runs in parallel with whatever holds the bridge: scripting the downstream tasks of a chain, planning, letter drafting/auditing, code checks, email/Egnyte scouts, visual crops of finished exports. Script ahead: write every task of a dependency chain in parallel (they look things up by query), then dry-run/write them back to back. Never leave the bridge idle while an agent that doesn't need it could run. Writers can't sleep-wait on a lock (their Bash is restricted), so the orchestrator dispatches the next bridge agent when the previous one reports. | Jeremy 2026-11-11, 25-076 run 20261111-0900 ("you should always do simultaneous activities if possible instead of waiting") | → orchestrator prompt, MARKUP_SWARM_PROMPT |
@@ -683,9 +683,10 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 ## 2026-11-30 run 20261130-RLV (24-071 R25, P-P1.02 link display)
 - R158 Revit link display in V/G has two rows per link: the main row is the RevitLinkType, the rows under it are the
   RevitLinkInstances. Jeremy's "linked views" (Custom + linked view) and link on/off are set on the TYPE row; reading or
-  copying only instance ids misses them (v3 hid instances only, VS stayed By host view). Copy GetLinkOverrides /
-  SetLinkOverrides / IsHidden / HideElements for every non-nested RevitLinkType AND every RevitLinkInstance, and retarget
-  LinkedViewId by name in the link doc. GetLinkOverrides does not show a row's hidden state; read Element.IsHidden(view).
+  copying only instance ids misses them (v3 hid instances only, VS stayed By host view). CORRECTED 2026-12-09 (VCL):
+  Get/SetLinkOverrides loses the V/G halftone and per-link annotation categories; copy link display with a temp
+  template (only VIS_GRAPHICS_RVT_LINKS controlled) + ApplyViewTemplateParameters, then retarget LinkedViewId by
+  name/level in the link doc, delete the temp template; pilot one view and compare plots. GetLinkOverrides does not show a row's hidden state; read Element.IsHidden(view).
   Script: scripts/R25-LV-T1.v4.cs.
 - R159 Before annotating a view, the scout reads View.AreAnnotationCategoriesHidden (V/G "Show annotation categories in
   this view"), not only per-category hidden flags: with it off, every TextNote/annotation is created but invisible, the
@@ -837,3 +838,33 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 - Tools: dialog_check.ps1 "menu open" for #32768 (O65); lsp_lint.py E5 (A73) + 3 tests.
 - Open: O74 PDF set checker, O76 harness compose tool (Jeremy), O77 validate.py message, R194 delta-tag offset.
 - Files: build/lessons_2026-12-09.py.
+
+## 24-071 Bahia/Seas cleanup, run 20261209-VCL (bridge outage)
+- O78: Revit 2025 and 2026 add-ins both use port 8080 (each Addins/<year>/revit_mcp_plugin/mcp-port.txt). With Citadel open in
+  2026 the first scout hit the wrong model; when Jeremy opened R25 in 2025 the port changed hands mid-session, a request from this
+  session never got a reply, and our revit-mcp server answered every call "busy" (its own activeRevitRequests counter, not Revit).
+  /mcp reconnect cleared the counter; the add-in itself then timed out (5 s) with Revit idle until Revit was restarted.
+  Rule: before dispatching after a port change, check `Get-NetTCPConnection -LocalPort 8080 -State Listen` -> owning Revit
+  window title; "busy" = our own stuck request -> /mcp reconnect; 5 s timeout with Revit idle -> restart Revit. Also
+  get_project_info health=true fails with "no matching request marker" on a working bridge: use compact get_project_info instead.
+  Proposed (needs Jeremy's OK): give the 2026 add-in its own port (8081).
+
+## 24-071 Bahia/Seas view cleanup, run 20261209-VCL (retro/20261209-VCL.md)
+- J10/R36 changed (Jeremy 12-09: "do not make a new view, change the shared template"): rows rewritten above.
+  VCL-VG-T1 v4/v5 preserve step: 17 edits, 11 other views needed 0 changes, warnings 221 -> 221; VCL-TPL-T1 released
+  Revit Links + Worksets from 'SHEET Plan Enlarged - VILLAGE' with 19 views preserved.
+- R158 corrected in place (temp template + ApplyViewTemplateParameters; VCL-VG-T2 PASS, rollout 71 edits / 38 views).
+- R196 A view-graphics / link-display / workset task's scout lists each target view's template and whether it
+  controls VIS_GRAPHICS_RVT_LINKS, worksets (-1006968) and V/G categories, plus the other views on it; a controlled
+  one is a release-with-preserve task BEFORE the view task. (T1 v2 and full dry run NO_GO on two templates)
+- O79 A run with a VIS task writes <task>.visual.json from the visual-verifier (PDF page list, reference-sheet
+  comparison); an orchestrator reading is logged as a hand check and does not close it. Extends O24/O27/O74. (VCL: 3
+  deciding plot reviews only in STATUS)
+- Tool: tools/bookmark_multi.py bookmarks a combined multi-prefix set (B-P + S-P) from title-block sheet numbers.
+
+## 2026-12-10 roll-in: VCL retro + O78 (Jeremy: "are there more lessons learned to roll in?")
+- Rolled into: scripter-revit (J10/R36 template rule, R158), revit-scout (R196), revit-writer (O78),
+  revision-planner (J10/R36, R196), visual-verifier (O79, R158), revit-conventions SKILL.md Contract + summary and
+  scripting-lessons (R36, R158), MARKUP_SWARM_PROMPT 26 i-k.
+- Open: O78 2026 add-in on its own port 8081 (Jeremy's OK); O74/O76/O77/R194 from 12-09.
+- Files: build/lessons_2026-12-10.py, tools/bookmark_multi.py.

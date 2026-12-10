@@ -469,3 +469,10 @@ CRASH, REOPEN, DISCARD
        to L:, a same-purpose file by someone else = stop, diff, ask Jeremy, back it up (O71).
     h. AutoCAD: xref-hosted values are two tasks; "WARN modal-risk" from PLAN goes to Jeremy before RUN; the xref
        reload is the writer's last RUN call (A69/A70); give acad-writer the snapshot path explicitly (O69).
+    i. Revit bridge port (O78): Revit 2025 and 2026 share port 8080; after Jeremy opens or closes a Revit, check the
+       listener's window title before dispatching; all calls "busy" = ask Jeremy for /mcp reconnect; 5 s timeouts
+       with Revit idle = Revit restart. (Open: 2026 add-in on 8081, Jeremy's call.)
+    j. Shared templates (J10/R36 changed 12-09): edit the shared template with a preserve task first; scout what
+       each target view's template controls before planning (R196). Link display copies via temp template (R158).
+    k. Visual checks are the visual-verifier's <task>.visual.json, never only a STATUS line (O79); combined
+       multi-building sets bookmark with tools/bookmark_multi.py <in> <out> <sheets.json> <prefix,prefix>.

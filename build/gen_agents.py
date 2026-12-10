@@ -434,6 +434,9 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
   parameters, whether the host family has the tagged parameter (MEP_TAG) and what an existing tag of that type prints
   on the target sheet; for a new fitting family, probe-place it in a rolled-back SubTransaction and report its branch
   angle and placed size.
+- 2026-12-10 (24-071 VCL; LESSONS R196): for a view-graphics / link-display / workset task list, per target view,
+  its template id and whether that template controls VIS_GRAPHICS_RVT_LINKS, the workset parameter (-1006968) and
+  the V/G categories, plus every other view on each such template.
   them (R133).
 
 {harden_scout("revit")}
@@ -548,8 +551,12 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
        when the level's Elevation Base is the survey point, and check it against an existing element.
      - Work-plane-based families: NewFamilyInstance(level.GetPlaneReference(), ...), not a SketchPlane reference;
        report the family's connector classification in the dryrun.
-     - Templates: never edit one shared with other buildings; copy with CreateViewTemplate() + the original's
-       non-controlled list. Links: "By Linked View" can't hide linked categories; use Custom with the same
+     - Templates (J10/R36 as changed by Jeremy 2026-12-09): edit the SHARED template (no new view, no per-building
+       copy) with a preserve step: the dry run lists every view on the template and what it controls (worksets
+       -1006968, VIS_GRAPHICS_RVT_LINKS, V/G categories); the write first copies the template's current values onto
+       each other view (or releases the parameter with SetNonControlledTemplateParameterIds after that copy), reads
+       back that no other view changed and reports how many it touched. Templates cannot be Duplicate'd: a new one is
+       CreateViewTemplate() from a view using it. Links: "By Linked View" can't hide linked categories; use Custom with the same
        LinkedViewId. Hidden-by-default worksets: SetWorksetVisibility per view (or our template).
      - Schedule filters: Contains only on string fields, AND only. Titles white with black bold text (grayscale plots).
      - EditFamily / LoadFamily / Document.Export need transactionMode "none".
@@ -795,9 +802,12 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          LevelId, the reference level or INSTANCE_SCHEDULE_ONLY_LEVEL_PARAM.
        * 2026-12-09 (24-071 RLV + POC exhibit, LESSONS R158-R163; scripting-lessons "Link display RLV + POC exhibit"):
          Link display (R158): V/G Revit Links has a TYPE row (RevitLinkType: custom/linked view, on/off) and INSTANCE
-         rows; copy GetLinkOverrides/SetLinkOverrides and IsHidden/HideElements for every non-nested RevitLinkType AND
-         every RevitLinkInstance; retarget LinkedViewId by view name in the link document. Hidden state is
-         Element.IsHidden(view), not part of the overrides.
+         rows. Get/SetLinkOverrides does NOT copy the V/G Revit Links halftone or the per-link annotation categories
+         (corrected 12-09, VCL pilot plotted the arch black with its tags): copy link display from a reference view
+         with a TEMP template (CreateViewTemplate from the reference, non-controlled = everything except
+         VIS_GRAPHICS_RVT_LINKS), ApplyViewTemplateParameters on each target, THEN retarget LinkedViewId by name/level
+         in the link document, delete the temp template, read back 0 left. Hidden state is Element.IsHidden(view).
+         Pilot one view and compare its PLOT with the reference sheet before the batch.
          Annotation (R159): a script that creates annotation in a view first reads View.AreAnnotationCategoriesHidden
          (NO_GO when true unless the task says to switch it on); count view-owned annotation with
          ElementOwnerViewFilter, never FilteredElementCollector(doc, viewId); a symbol's rotation comes from
@@ -1188,6 +1198,11 @@ Load the `revit-conventions` skill first.
   task's document: a mismatch = stop, report "activate <model>" (SRF-SHT D3 ran against the wrong model's title).
   The script's line-2 header declares its parameter contract (mode word, request id, R101_GO token, flags such as
   skip_drains); send exactly that vector (PSD T16 RUN-1 / T23 mode word).
+- 2026-12-10 (O78, 24-071 VCL bridge outage): Revit 2025 and 2026 add-ins both listen on port 8080. Before the first
+  call after Jeremy opens/closes a Revit, check which Revit owns the port (`Get-NetTCPConnection -LocalPort 8080
+  -State Listen` -> process -> window title) against the task's model. "busy" on every call = our server's own stuck
+  request (Jeremy runs /mcp reconnect); a 5 s add-in timeout with Revit idle = Revit restart. Report, never loop.
+  get_project_info health=true can fail "no matching request marker" on a working bridge: use the compact call.
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}
