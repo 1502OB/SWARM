@@ -186,6 +186,10 @@ write("letter-auditor", fm(
    sending.
 5. Consistency: project name/address/plan check and application numbers, dates (letter date vs title-block issue
    row), revision delta number.
+6. Previous letter (2026-12-09, LESSONS P9, 26005 DTL): when the orchestrator gives the previous round's letter, check
+   each of its "revised/added/deleted" claims against the current set; a claim that was never made true is a
+   must-fix item (type "wrong") for the new letter (DTL PC#3 claimed 2,240 MBH on P1.01 + P4.02; the sheets
+   still said 6,000).
 
 ## Output
 letter_audit.json: {{"items": [{{"id": "L01", "para": "p16", "city_item": "3", "type":

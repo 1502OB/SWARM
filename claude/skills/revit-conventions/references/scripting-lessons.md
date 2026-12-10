@@ -489,3 +489,82 @@ Cross-document move / model copy checklist additions (VPK, VPP):
 28. Kept families final before COPY; kept-stem key on both documents; cleanup simulates deletes (R152/R153).
 29. Per-view workset visibility copied; visible-count compare per view (R156).
 30. Warnings as totals; probes by existence with the script's collector (R145/R150).
+
+## Link display RLV + POC exhibit (2026-12-09 roll-in; swarm/LESSONS.md R158-R163, O65-O68; runs 20261130-RLV and 20261203-POC, PLMB-24220-R25)
+- Link display: V/G Revit Links has a TYPE row (RevitLinkType: "Custom" + linked view, link on/off) and instance rows
+  under it. v3 copied instance rows only and the view stayed "By host view". Copy GetLinkOverrides/SetLinkOverrides
+  and IsHidden/HideElements for every non-nested RevitLinkType AND RevitLinkInstance; retarget LinkedViewId by name in
+  the link document; GetLinkOverrides does not carry the hidden state (R158; scripts/R25-LV-T1.v4.cs).
+- Annotation in a view whose "Show annotation categories" is off is created but invisible: the baseline plot is blank
+  and FilteredElementCollector(doc, viewId) counts 0 (visibility, not ownership). Read View.AreAnnotationCategoriesHidden
+  first; count with ElementOwnerViewFilter; symbol rotation from GetTransform().BasisX (LocationPoint.Rotation throws)
+  (R159; library/annotate-poc-exhibit-POC-ANN-T1.cs).
+- Label layout: a script that searches for label spots failed 4 dry runs (labels across a lane on the wrong building,
+  a 3-ray leader approximation missed a crossing). Pin every centre in the spec, check offline (box overlap/gap,
+  leader-box, leader-leader with top/mid/bottom attach and +/-8% width), mock it up over the last plot, script places
+  exactly and gates on live TextNote Width / leader End. 1/8" DINBek at 1:192 = 1.31-1.58 ft per character, 3.2 ft
+  per line (R160; scripts/POC-REL-T1.v6.cs). Use the LIVE notes-block extent (R163); a leader stays 2.5 ft clear of
+  other symbols; no room at a lane edge = TextNote.AddLeader on the existing label.
+- A different view placed "like" an existing viewport: gate on model-point alignment and the drawing area, not on box
+  equality (the POC view had annotation above its crop). Title block border lines are not in GetInstanceGeometry of the
+  RDC E1 block (R161).
+- TextNote line deletes through GetFormattedText/TextRange corrupted the neighbouring line; for all-plain notes rewrite
+  TextNote.Text from the kept lines and gate each line; moved notes gate against live centres (R162).
+
+Exhibit / annotation checklist additions (RLV, POC):
+31. Link display: type row + instance rows, LinkedViewId by name (R158).
+32. AreAnnotationCategoriesHidden read before annotating; ElementOwnerViewFilter counts (R159).
+33. Label centres pinned and checked offline from the live notes block; script never searches (R160/R163).
+34. Content pass on every label and notes-block claim (O68).
+
+## Sheet organisation SRF/SCO/VSC (2026-12-09 roll-in; swarm/LESSONS.md R164-R167, O72-O74; retro/20261208-SRF.md)
+- Sheet delete cascade (R164): D1 NO_GO on the revision schedule 23003153 + sketch plane, D2 on view-owned GraphicsStyle
+  23003239; the scout's GetDependentElements list (13) missed 2 styles; final cascade 16 ids, all owned by the sheet or
+  its revision schedule. Allow by OwnerViewId (sheet or that schedule), NO_GO anything else (project styles have
+  OwnerViewId -1), and return every cascade id classified in ONE dry run. Extends R50, R75, R152.
+- Set-parameter library scripts (R165): empty strings / InvalidElementId in old and new; the dry run exercises the undo.
+- Per-sheet baselines (R166): id, number, name, collection, SHEET Group/Subcategory, viewport ids for affected and
+  neighbouring sheets, in expected.json, so the verifier diffs instead of writing null.
+- Group vs prefix (R167): 7 F-P sheets had a SHEET Group that disagreed with the number prefix; list them before the
+  grouping spec is final and let Jeremy pick.
+
+## Aritzia 26030 ATZ 12-09 (2026-12-09 roll-in; swarm/LESSONS.md R168-R177, Q30; retro/20261209-ATZ.md)
+- Family swap (R168, ATZ-R31-T4): the new family's connectors did not line up with the old pipe ends; map connectors per
+  rotation first, > 1 ft = swap + reroute or HAND.
+- Schedule growth (R169, ATZ-R32): a row insert pushed a schedule into its neighbour; move the ScheduleSheetInstances in
+  the growth path in the same transaction, then gate overlap (extends R97/R98).
+- Annotation targets (R170, ATZ-R40): never by connector walk from a fitting seed (R95 for annotation too); gate parts
+  separately (PARTIAL_GO). Tags on equipment (R171, ATZ-R42): the move script rejected non-pipe hosts in the dry run.
+- Notes beside viewports (R172, ATZ-R43 visual FAIL P5.00): 'PLENUMS' note over the detail 3 title; title outlines are
+  obstacles, drafting viewports anchor on the box min corner, note height from line count x 1.7 or TextNote.Height.
+- Revision API (R173, ATZ-R49): ReorderRevisionSequence fails with per-sheet numbering; GetProjectionToSheetTransform
+  throws on drafting viewports. Revisions in date order (R176): a renamed older revision printed out of order.
+- Section boxes (R174, ATZ-R52): view-scoped collectors return OST_SectionBox from other views; skip them and hidden items.
+- Leader re-point (R175, ATZ-R45): the leader went to the nearest block, not the named one; cluster > 0.1 ft = HAND.
+- Wye delete (R177, ATZ-R53): delete + rejoin in one group, slope checked (< 1/4 in/ft reported).
+
+## Amara Bay pool deck PSD (2026-12-09 roll-in; swarm/LESSONS.md R178-R187, O75-O76; retro/20261202-PSD.md, manifests/20261202-PSD.pilot_lessons.md)
+- Spot cascades (R178, T7/T9h/T21/T23h): deleting pipes takes hosted Spot Elevations / Spot Slopes (T21 cascaded 6:
+  2 spot elevations, 4 spot slopes); allow them, log them before the real delete, patch every sibling script.
+- Tracked-id counts (R179, T20 v2), scoped "nothing left" checks (R180, T14h/T14a v1), protect lists split into
+  present/absent at start (R181, T16 DRY-3; ChatGPT-adopted, passed), Comments keys kept first (R182, pilot DRY-2: T2
+  overwrote 'PSD A36' so T3 could not find A36).
+- Combo wye (R183, T0pilot c1/c2): 90-deg branch, 6 in placement, not resizable by Nominal Radius; probe first; each wye
+  entry its own SubTransaction; failure = open arm + HAND CONNECT comment; tees on 1/8 in/ft arms: one retry with the run
+  connectors swapped.
+- Collect all PLAN errors (R184, T3 v1-v4, T16 DRY-1/2; DECK_CAP 20 guessed vs 59 real).
+- Tags print what their type labels (R185, T10/T11 visual FAIL, T27): firm 'Z164' has MEP_TAG, the arch Zurn drain does
+  not; 'M_Tag - Pipe' appends Comments in all types, so Comments work notes print.
+- ChangeTypeId (R186, T27-DRY-1): InvalidElementId = retyped in place (success).
+- Fall budget per main (R187, T22: 15 in spine -10.43 to POC -13.33 over 235 ft = 0.116 in/ft): compute at plan time.
+
+## Morning Vista WA16 (2026-12-09 roll-in; swarm/LESSONS.md R188-R195; retro/20261207-WA16.md)
+- Meter FU (R188, T2/T3): CWFU type edit did not reach the downstream pipe Fixture Units; disconnect (commit) and
+  reconnect (commit) the same pairs, then read FU (T2 PROBE-R2: GetAssociateFamilyParameterId first).
+- No revision clouds in 3D views (R189, T4/T8): sheet-owned cloud around the viewport content, same revision.
+- Cloud merge (R190, T6/T9/T13): delete cascade ~22 ids (delta tag, sketch lines, sketch dims); gate overlap with
+  the verifier's box incl. the arc margin, against every cloud in the view.
+- Clashing annotation is not created (R191, T3/T4/T5 verify FAIL on overlaps the dry run had reported).
+- Type parameter specs (R192, T5/T6/T9): 230 V = 2475.699 internal; Number/Integer plain; read back; 0 left = FAIL.
+- HAND-line follow-ups start with find (R193, T7 was a NO_OP: T4 had already recreated the transitions).
+- Recreated fittings by role (R195, T4).

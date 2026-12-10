@@ -8,6 +8,10 @@ ERRORS (exit 1, the file must not be loaded):
   E3 the same function defined twice in the file, or a shared-library function (swl:*) redefined
   E4 XREF / PDFATTACH / IMAGE attach sent with (command ...): it cannot run inside the dispatcher; use
      (swl:queue-command "...") from swarm/library/acad/swarm_lib.lsp
+  E5 (A73, 25-021 WA16-T21) command / command-s / vl-cmdf passed as a VALUE ('command, (function command), the
+     argument of apply / vl-catch-all-apply / mapcar): it still calls COMMAND under the bridge's file IPC, which
+     hangs or does nothing (an UNDO group cannot be opened this way). Use entmake/ActiveX, or swl:queue-command.
+     The shared library is exempt.
 WARNINGS (reported, exit 0):
   W1 setq of a variable that is neither a parameter nor declared local (after "/"): it leaks into the session and
      can clash with another script. Namespaced globals PREFIX:NAME (e.g. R7:FAIL) and *NAME* are intentional.
@@ -42,6 +46,7 @@ NOT_AUTOLISP = {
     "lambda*", "return-from", "block", "case", "ecase", "typecase", "char", "string=", "equalp", "prog1", "prog2",
 }
 ATTACH_CMD = re.compile(r"^\s*_?\.?-?(XREF|XATTACH|PDFATTACH|IMAGE|IMAGEATTACH|DWFATTACH|DGNATTACH)\b", re.I)
+CMD_FUNCS = {"command", "command-s", "vl-cmdf"}
 PRINT_HEADS = {"princ", "prompt", "print", "prin1", "write-line", "alert", "terpri"}
 TOP_OK = {"defun", "defun-q", "setq", "princ", "vl-load-com", "load", "prompt"}
 
@@ -364,6 +369,14 @@ def lint(path, lib=None):
                             if v not in declared and ":" not in v and not (v.startswith("*") and v.endswith("*")):
                                 warnings.append(("W1", t[2], f"setq of '{t[1]}' in {name}: not a parameter or "
                                                              "local; add it after '/' (or name it PREFIX:NAME)"))
+    if not is_lib:
+        for it, ph in walk(Node(0) if not forms else _wrap(forms)):
+            if isinstance(it, Node):
+                for k, a in enumerate(it.items):
+                    if k > 0 and isinstance(a, tuple) and a[0] == "sym" and a[1].lower() in CMD_FUNCS:
+                        errors.append(("E5", a[2], f"{a[1]} passed as a value (in ({head(it) or '?'} ...)): it "
+                                                   "still runs COMMAND, which the bridge cannot do; use entmake/ActiveX "
+                                                   "or swl:queue-command"))
     for it, ph in walk(Node(0) if not forms else _wrap(forms)):
         if isinstance(it, Node):
             h = head(it)

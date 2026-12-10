@@ -11,7 +11,9 @@ description: Firm-specific AutoCAD rules for this office's drawings (snaps, clou
   swarm tools/swarm_publish.lsp); publish or copy straight to L: (publish to a local folder first); leave OSMODE,
   FILEDIA, CMDDIA or BACKGROUNDPLOT changed.
 - **Irreversible, and how it is softened:** every RUN command has a matching CLEAN command that removes exactly what
-  it created (by handle) and is wrapped in one UNDO group; a published PDF or reissued set is a new dated file,
+  it created (by handle); RUN has its own rollback (entmod restore, entdel of made entities, verified by
+  entget), no UNDO group: (command ...) in any form cannot run under the bridge (A73, lsp_lint E5); a
+  published PDF or reissued set is a new dated file,
   never an overwrite; a drawing is saved in place only after a verifier PASS and only when the task names it.
 - **Failure looks like:** a `ROLLED_BACK` / `ABORT` / `ERROR` return; "malformed list on input" (payload too long:
   keep execute_lisp calls under ~600 characters); a TIMEOUT (AutoCAD may still be working: run the dialog check,
@@ -20,6 +22,8 @@ description: Firm-specific AutoCAD rules for this office's drawings (snaps, clou
 - **Done when:** the RUN command returned `done=<n> skipped=<n> failed=0` with handles; a re-query of the entities
   (not the return string) confirms every expected.json item; clouds are checked by their VERTEX bbox (group 10), not
   vla-GetBoundingBox; annotative objects are right at every annotation scale; the test plot shows the change.
+  AutoCAD post_warnings is null "audit not readable" (AUDIT returns nothing through the bridge): record DBMOD first
+  and last, and every "unchanged" item carries its pre-run count from the scout (A72, 2026-12-09).
 
 ## Rules
 - Load and use the shared library `~/swarm/library/acad/swarm_lib.lsp` (swl: helpers: one-line results

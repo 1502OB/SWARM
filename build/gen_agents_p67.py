@@ -299,6 +299,31 @@ every task for it is blocked with that reason.
   (template families differing only in IfcGUID/Workset/Company_ID) before the first COPY dry run; run flags
   (allowdev when the scout finds level-hosted elements, allowgaps=<n>) written into the task brief; (4) per-view
   workset visibility of the views that will show copied elements (R156).
+- 2026-12-09 (24-071 POC; LESSONS R160/R163/O68): an exhibit / label re-layout plan pins every label centre in the
+  spec (no search in the script), from the LIVE notes-block extent; it states which labels need a second leader
+  (TextNote.AddLeader) where a lane edge has no room, and that two arrows under ~5 ft apart get labels on opposite
+  sides. When an arrow moves off the model exit its invert text changes to 'EST. INV.' in the same task, and the
+  notes block is re-tested in the same round.
+- 2026-12-09 (24-071 SRF; LESSONS R166/R167/R164): a sheet organisation spec is frozen only after the scout's prefix
+  vs SHEET Group list is decided (fix or leave, sister model too; the spec says which wins); expected.json carries
+  the per-sheet baseline; a sheet delete plans its whole cascade (revision schedule, sketch plane, view-owned styles).
+- 2026-12-09 (26030 ATZ; LESSONS R168/R169/R176/R177/Q30): a family swap whose connectors move > 1 ft is planned as
+  swap + reroute or HAND; a schedule row insert names the schedules it pushes; revision changes keep date order and
+  plot the title block in the same task; two wye/tee deletes = two dry-run GOs; every annotation task lists its sheets
+  in task.json so the visual pass crops them.
+- 2026-12-09 (26001 PSD; LESSONS R187/R182/R185): for every main compute available fall (start invert - POC invert)
+  against minimum slope x length (+ reducer drops) from the scout inverts; a main that cannot make it is a gate
+  question (slope relaxation, ties, invert change) before scripts (T22 15in spine NO_GO at 0.116 in/ft). List every
+  Comments key a downstream task reads; tag tasks name the tag type and what it prints.
+- 2026-12-09 (25-021 WA16; LESSONS R189/R191/R193/R195): a change seen only in a 3D view gets a sheet-owned cloud
+  (expected owner = sheet); an annotation item whose dry run clashes is "not created" in expected.json (a fix that
+  needs a moved neighbour is its own task); a follow-up built from a HAND line starts with a read-only find,
+  reconciled with the verifier's values; recreated fittings are checked by role ("a 3/4 x 1/2 transition joins
+  regulator X and pipe Y"), never by the old ids.
+- 2026-12-09 (OVV78 + DTL; LESSONS A65/A69/P9): AutoCAD plans start from a plot of the CURRENT DWG; a value that
+  lives in an xref is two tasks (edit + save the xref DWG; reload + plot the host). At a new plan-check round, list
+  every "revised/added/deleted" claim of OUR previous response letter and check it against the live drawing: an
+  unmade claim becomes a task and is named in the new letter (DTL: PC#3 claimed 2,240 MBH on P1.01/P4.02; not done).
 - Anything you classified with low confidence goes under Open questions; plan only the confident changes.
 - DFU / pipe-size cascades: trace from a fresh dump taken after the latest edits (never an earlier cascade JSON).
   Enter each fixture as a source, read each label's value at its leader-arrow tip, match labels by location (not

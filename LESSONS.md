@@ -626,8 +626,8 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 - A66: Whole-model searches: iterate vlax-for ModelSpace + GetBoundingBox; ssget fence/crossing only sees on-screen objects (CTAB was a paper layout) and group-10 filters miss OCS objects.
 - A67: Saved originals for CHECK must keep full precision (rtos/vl-princ with 8 decimals, not vl-prin1-to-string 6 sig. digits) or CHECK false-fails on edited labels (T3).
 - A68: Label clouds wrap the whole label (size + WSFU lines); cloud copied leaders by their text box; cap symbols >= 1/4in on paper (24in model at 1:96).
-- O43: acad-writer needs the snapshot path given explicitly when it lives in the project folder (it looked in swarm/snapshots/).
-- O44: Task ids must match <prefix>-R<n>-T<m> (OVV-R78-T0); 'PUB0' style ids are rejected by the writer.
+- O69: acad-writer needs the snapshot path given explicitly when it lives in the project folder (it looked in swarm/snapshots/).
+- O70: Task ids must match <prefix>-R<n>-T<m> (OVV-R78-T0); 'PUB0' style ids are rejected by the writer.
 
 ## 24-071 Ocean South move, run 20261125-OSM (2026-11-26, retro/20261125-OSM.md)
 - R135: Cross-document CopyElements scripts answer the Duplicate Types dialog (Dialog_Revit_PasteSimilarSymbolsPaste) with DialogBoxShowing OverrideResult(1), count auto_ok, unsubscribe in finally; Jeremy never clicks. Supersedes the R125 'Jeremy clicks OK' wording. (OSM LOAD A3 auto_ok=6, 0 timeouts)
@@ -679,3 +679,161 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 - Open: library count script for baselines (O62); write.schema "dry_run" status (O63); writer_guard versioned
   precheck names (O64, Jeremy); OSP New Reef + Reef Tower copy still paused (try R153 + R155).
 - Files: build/lessons_2026-11-30.py.
+
+## 2026-11-30 run 20261130-RLV (24-071 R25, P-P1.02 link display)
+- R158 Revit link display in V/G has two rows per link: the main row is the RevitLinkType, the rows under it are the
+  RevitLinkInstances. Jeremy's "linked views" (Custom + linked view) and link on/off are set on the TYPE row; reading or
+  copying only instance ids misses them (v3 hid instances only, VS stayed By host view). Copy GetLinkOverrides /
+  SetLinkOverrides / IsHidden / HideElements for every non-nested RevitLinkType AND every RevitLinkInstance, and retarget
+  LinkedViewId by name in the link doc. GetLinkOverrides does not show a row's hidden state; read Element.IsHidden(view).
+  Script: scripts/R25-LV-T1.v4.cs.
+- R159 Before annotating a view, the scout reads View.AreAnnotationCategoriesHidden (V/G "Show annotation categories in
+  this view"), not only per-category hidden flags: with it off, every TextNote/annotation is created but invisible, the
+  baseline plot is blank and a view collector counts 0 (24-071 POC, cost 2 debug cycles + an ask). Count view-owned
+  annotations with ElementOwnerViewFilter, never FilteredElementCollector(doc, viewId) (visibility, not ownership).
+  Annotation symbols: rotation from GetTransform().BasisX (LocationPoint.Rotation throws). Script:
+  library/annotate-poc-exhibit-POC-ANN-T1.cs.
+- O65 tools/dialog_check.ps1 reports CLEAR while a popup/context menu (window class #32768) is open in Revit; the
+  bridge then stalls (writer TIMEOUT 300 s) and later replies lag one call. On a writer TIMEOUT with dialog_check CLEAR
+  and ~0 Revit CPU, list the process's visible windows; a #32768 window = ask Jeremy to press Esc, then reconcile
+  read-only (24-071 POC 12-03: nothing had landed). TODO: teach dialog_check.ps1 the #32768 class.
+- R160 Label layout on a crowded exhibit: never let the script search for label spots (24-071 POC re-layout v2-v5: four
+  NO_GO dry runs, ladder exhausted twice; the search put labels across the lane on the wrong building and its 3-ray
+  leader approximation missed a real leader crossing). Pin every label centre in the spec, check the pinned set offline
+  (python: box overlap/gap, leader-box, leader-leader with top/mid/bottom attach and +/-8% width), render a mock-up over
+  the last plot, and let the script place exactly and only gate with live geometry (TextNote Width, leader End). v6 went
+  GO first try. Live 1/8" DINBek at 1:192 = 1.31-1.58 ft per character, 3.2 ft per line. Script:
+  scripts/POC-REL-T1.v6.cs; checker: the offline check in the run's tmp (port to tools/ when reused).
+- R161 Placing a different view on a new sheet "like" an existing one: gate on model-point alignment (R87 residual) and
+  the drawing area, not on equality with the other viewport's box (24-071 P0.53 v1 NO_GO: the POC view had annotation
+  above its crop). Title block border lines are not readable from GetInstanceGeometry on the RDC E1 block (0 long lines
+  found); when the box equals an issued sheet's viewport box, that issued sheet is the proof, and the sheet PDF gets a
+  visual check.
+- O66 task.json follows schemas/task.schema.json exactly (no extra keys like cleanup/depends_on: put them in 'change');
+  any task.json edit makes its precheck stale (bound to the task bytes), so re-run the precheck before re-sending the
+  writer (24-071 POC 12-07: 2 wasted writer round trips).
+- R162 Deleting a whole line of a TextNote through GetFormattedText/TextRange can corrupt the neighbouring line (24-071
+  POC-CLN v4: removing E1's last line changed line 3; caught by the per-line read-back gate). Read the per-line B/U/I
+  codes first: if every line is plain, rewrite TextNote.Text from the kept original lines and gate each line; use the
+  formatted-text route only for in-line replacements on formatted notes. Moving notes: gate live centres against the
+  LIVE positions (a verifier/scout readout), never against approximate boxes from a layout file (v2 NO_GO on M5 0.5 ft).
+- O67 A writer never saves the bridge reply to a path the script itself writes (24-071 POC-CLN R5: the writer's Write of
+  the reply replaced the script's result.txt, losing the full-precision record of the deleted notes). Writers save the
+  reply as <task>.<req>.reply.txt; scripts own <task>.<mode>.<req>.result.txt.
+- R163 Offline label layouts must use the LIVE notes-block extent (line count x 3.2 ft from its top), not a box copied
+  from an earlier layout (24-071 POC-ADJ D1 NO_GO: G went 10 -> 9 lines, my checker's bottom edge was 0.8 ft off).
+  Add a "leader stays 2.5 ft clear of other symbols" rule to the optimiser: two POC arrows 5 ft apart (Reef Wing SS/SD)
+  need labels on opposite sides. Where a lane edge has no room for a new label, add a second leader to the
+  existing label instead (TextNote.AddLeader).
+- O68 A check round needs a CONTENT pass, not only visual: after moving POCs to C3 points, labels still said 'INV.'
+  (model) and note 7 claimed every POC was at C3's point (24-071 CHK3). Whenever an arrow moves off the model exit,
+  re-word its invert to 'EST. INV.' in the same task, and re-test every notes-block claim against the labels.
+  A leaderless TBD note must sit >= 7 ft from any other label's symbol or it reads as pointing at it.
+
+## 2026-11-30 run 20261130-DTL (26005 Erewhon DTLA PC#4, AutoCAD; retro/20261130-DTL.md)
+- A69 A value that lives only inside an xref (P1.01 '6000 MBH' = MLEADER 73BE in xref XP_1F.dwg) is two tasks: edit +
+  save the xref DWG, then reload + plot the host; the host's expected.json is the plotted text. (DTL-PC4-T4/T5)
+- A70 PLAN that finds unresolved xrefs or proxy objects returns "WARN modal-risk" (DTL PLAN said "PLAN ok" with 5
+  unresolved xrefs); the xref reload is the writer's last RUN call; dialog_check + Jeremy, then CHECK separately.
+  (DTL-PC4-T5 timeout on CHECK after -XREF Reload: Proxy Information modal)
+- A71 CHECK separates plotted from unplotted copies of an old value; expected.json lists each unplotted copy as left
+  alone (block A$C1afa4168 kept 6000/2000 MBH). (DTL-PC4-T5)
+- A72 AutoCAD post_warnings null "audit not readable" is the accepted value (AUDIT returns nothing via the bridge);
+  record DBMOD first/last; "unchanged" items carry the scout's pre-run count. (DTL-PC4-T2/T4 verify I4/I9 null)
+- P9 At a new plan-check round, audit every "revised/added/deleted" claim of our PREVIOUS letter against the live
+  drawing; an unmade claim becomes a task and is named in the new letter. (PC#3 letter claimed 2,240 MBH; not done)
+- O71 Before copying a letter/set to L:, list the folder (O44); a same-purpose file by another author = stop, diff
+  (hash + docx_text), ask Jeremy, back up the other copy before any replace (O16). (Letter#4_12022026 by another
+  author beside ours, 12-01)
+
+## 24-071 sheet organisation, runs 20261130-VSC / 20261207-SCO / 20261208-SRF (+SRF-SHT) (retro/20261208-SRF.md)
+- R164 Sheet delete with a title-block revision schedule cascades to its SketchPlane, title block, the revision
+  schedule view + ScheduleSheetInstance, Viewports and view-owned GraphicsStyles: allow ids owned (OwnerViewId) by the
+  sheet or that schedule, NO_GO any other owner, and return EVERY cascade id classified in one dry run. Extends R50,
+  R75, R152. (SRF-SHT-T1 D1/D2 NO_GO, one new class per round)
+- R165 Set-parameter / collection library scripts take empty strings and InvalidElementId as old or new values; the
+  dry run exercises the undo once in the rolled-back transaction. (SRF-GRP)
+- R166 Sheet delete / renumber / grouping tasks carry a per-sheet baseline (id, number, name, collection, SHEET
+  Group/Subcategory, viewport ids) for affected and neighbouring sheets in expected.json. Extends O62, R85.
+- R167 Before a grouping spec is frozen, list every sheet whose number prefix disagrees with its SHEET Group (also in
+  the sister model) as a decision item. (7 F-P mismatches, Jeremy: "fix the 7 mismatches")
+- O72 Writer briefs quote the params array and mode word verbatim from task.json / the script's line-2 parameter
+  header (`dryrun` | `write`, request id, R101_GO token, flags); never typed from memory. Extends O66. (SRF "run" vs
+  "write"; PSD T16 RUN-1, T23)
+- O73 Before each writer/ops dispatch after a pause, read the active Document.Title and compare it with the task's
+  document; mismatch = ask Jeremy to activate it. Extends O37/O43. (SRF-SHT D3 refused, wrong model)
+- O74 Open: an agent-run PDF set checker (tools/pdf_set_check.py: pages, size, colour pixels, bookmarks vs title
+  block text, required string per page) for the visual-verifier; today these are orchestrator hand checks (6 in SRF).
+
+## 26030 Aritzia, run 20261209-ATZ (retro/20261209-ATZ.md)
+- R168 Family swap: map old vs new connectors (domain, size, relative position, direction) per rotation; a
+  pipe-connected connector moving > 1 ft = swap + reroute or HAND. (ATZ-R31-T4)
+- R169 A row insert in a schedule on a sheet moves every ScheduleSheetInstance the growth would hit, then gates
+  overlap. Extends R97/R98. (ATZ-R32)
+- R170 Annotation targets come from the scout's id or a geometry + size search at the leader end, never a connector
+  walk; multi-part scripts gate parts separately (PARTIAL_GO). Extends R95. (ATZ-R40-T1)
+- R171 Tag-move scripts accept pipe, fitting and family-instance hosts, or equipment tags are their own task; the
+  scout lists tag hosts. (ATZ-R42-T1)
+- R172 Sheet notes beside viewports treat viewport titles as obstacles; uncropped drafting viewports anchor on the box
+  min corner; note height = max(lines x size x 1.7, TextNote.Height after Regenerate). (ATZ-R43 visual FAIL P5.00)
+- R173 ReorderRevisionSequence is invalid with per-sheet numbering; GetProjectionToSheetTransform throws on drafting
+  viewports (use GetBoxOutline). (ATZ-R49-T1 v2)
+- R174 Annotation obstacle collectors skip OST_SectionBox and hidden elements/categories. (ATZ-R52-T1 v2)
+- R175 A re-pointed leader whose candidate target is a large cluster or does not contain the named symbol is HAND.
+  (ATZ-R45-T1)
+- R176 Revisions that print in date order are created in date order; plot the title block in the same task. (batch)
+- R177 Deleting a wye/tee that joins two pipes = delete + rejoin in one group with a slope check; two targets = two
+  dry-run GOs before either commits. (ATZ-R53-T1)
+- Q30 Every task that creates or moves a TextNote, tag or leader gets a sheet crop in the visual pass; PASS_API_ONLY
+  on such a task stays open until seen. Extends Q17/Q25/O27.
+- Process miss: R32-T1 and R53-T1 changed script versions without a debug.json (R117).
+
+## 26001 Amara Bay pool deck storm, run 20261202-PSD (retro/20261202-PSD.md)
+- R178 Pipe-delete cascades allow hosted Spot Elevations / Spot Slopes; log each (view, xy, value, host) before the
+  real delete; patch every sibling script of the run when one guard is fixed. (T7/T9h/T21/T23h)
+- R179 Self-check counts come from ids tracked at creation, never Comments prefixes. (T20 v2)
+- R180 "Nothing left" checks are scoped to the edited system; others are INFO rows. Extends R89. (T14h/T14a v1)
+- R181 Protect lists are split at start into present / already-absent ids. (T16 DRY-3, ChatGPT-adopted)
+- R182 Comments lookup keys stay at the START of Comments. (pilot DRY-2, A36)
+- R183 Combo wye '120D_Wye 8th Bend Tee Reducing': 90-deg branch, 6 in placement, not resizable; probe it first; each
+  entry in its own SubTransaction, failure = open arm + HAND CONNECT comment. Extends R79/R80/R124. (T0pilot c1/c2)
+- R184 PLAN/CHECK collect every error before returning; caps computed in the dry run, never guessed. (T3 v1-v4, T16)
+- R185 Before a tag task read what the tag type prints and whether the host has the tagged parameter; no work notes in
+  Comments when the tag prints Comments. (T10/T11 visual FAIL, T27)
+- R186 IndependentTag.ChangeTypeId returns InvalidElementId when it retyped in place (success); read back. (T27-DRY-1)
+- R187 Fall budget per main at plan time (available fall vs min slope x length); a main that cannot make it is a gate
+  question. Extends R48. (T22: 0.116 in/ft over 235 ft)
+- O75 Visual briefs list every task written to the sheets since their last plot. Extends R140. (T13c visual FAIL)
+- O76 Open (Jeremy): compose zone/UG harness files with a committed tool (tools/compose_harness.py) instead of
+  requested splice scripts; needs a new tool + guard allowlist. (T0pilot v2, T9h.v3, T23h.v4)
+
+## 25-021 Morning Vista WA16, run 20261207-WA16 (retro/20261207-WA16.md)
+- R188 Meter FU after a type edit refreshes only by DisconnectFrom (commit) + ConnectTo (commit) of the same pairs;
+  probe GetAssociateFamilyParameterId first. (T2/T3)
+- R189 No revision clouds in 3D views: a sheet-owned cloud around the viewport content. (T4/T8)
+- R190 Cloud delete cascades ~22 ids (delta tag, sketch lines, sketch dims); merges gate overlap on the verifier's box
+  incl. the arc margin. Extends R25/R75. (T6/T9/T13)
+- R191 Annotation that clashes in the dry run is not created; it stays HAND in write.json and "not created" in
+  expected.json. Extends R27/R67/R85. (T3/T4/T5)
+- R192 Type parameters by spec: electrical specs in internal units (230 V = 2475.699); read back; leftover 0 = FAIL.
+  (T5/T6/T9)
+- R193 A task built from a HAND line starts with a read-only find; writers delete HAND lines they resolved. (T7 NO_OP)
+- R194 Open (Jeremy to confirm the cause in a plan-view test): plan-view delta tag heads 0.03-0.09 in off the firm
+  offset; read back after Regenerate and correct once. (T3)
+- R195 Recreated fittings are verified by role and connection, not by id. Extends R123. (T4)
+- A73 No (command ...) in any form under the bridge, incl. 'command via vl-catch-all-apply (WA16-T21 UNDO group);
+  the acad Contract no longer promises an UNDO group; tools/lsp_lint.py E5 rejects command passed as a value.
+- O77 Open (Jeremy): validate.py's task_id message should show the expected pattern (WA16-T1, MVL-WA16-PDF-T1
+  invalid_manifest). Covered by O26/O70.
+
+## 2026-12-09 roll-in: RLV/POC, OVV78, DTL, SRF, ATZ, PSD, WA16 (Jeremy: "roll in agent lessons and push to git")
+- Id fixes: RLV/POC O59/O61/O62/O63 -> O65-O68; OVV78 O43/O44 -> O69/O70 (both collided with older ids).
+- Rolled into: scripter-revit (R158-R193 except R194), scripter-acad (A66-A71), revit-scout (R158/R159/R163-R168/
+  R171/R173/R183/R185), acad-scout (A65/A66/A69/A71), revit-writer (O65-O67/O72/O73), acad-writer (A70/A72/O69),
+  verifier (O68/A71/A72/R191/R195), revision-planner (R160/R163/R164/R166-R169/R176/R177/R182/R185/R187/R189/R191/
+  R193/R195/A65/A69/P9/Q30), visual-verifier (O68/O75/Q30/R172/R176), snapshot-taker (R166), letter-auditor (P9),
+  revit-conventions SKILL.md + scripting-lessons (5 new sections), acad-conventions SKILL.md (A72, A73 Contract) +
+  scripting-lessons (OVV78 + DTL, WA16-T21), MARKUP_SWARM_PROMPT 26.
+- Tools: dialog_check.ps1 "menu open" for #32768 (O65); lsp_lint.py E5 (A73) + 3 tests.
+- Open: O74 PDF set checker, O76 harness compose tool (Jeremy), O77 validate.py message, R194 delta-tag offset.
+- Files: build/lessons_2026-12-09.py.

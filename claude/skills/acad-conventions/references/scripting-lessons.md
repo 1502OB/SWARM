@@ -129,3 +129,28 @@ Read before writing or fixing a script. New lessons go here, plus a one-line poi
   report them as zone splits; the orchestrator reads them before writing zone bounds (A57).
 - Bridge `drawing open` still returns 'opened' without opening in AutoCAD 2027 (A3): the orchestrator opens with
   Invoke-Item between agent runs and checks for one acad process (A58).
+
+## Morning Vista WA16-T21 (2026-12-09 roll-in; swarm/LESSONS.md A73)
+- The Contract used to promise an UNDO group; WA16-T21 opened it with (vl-catch-all-apply 'command (list "_.UNDO"
+  "_Begin")), which the bridge cannot run, and lsp_lint missed the quoted form. RUN's rollback is its own (entmod
+  restore, entdel of made entities, verified by entget). tools/lsp_lint.py E5 now rejects command / command-s /
+  vl-cmdf passed as a value (A73).
+
+## OVV78 + DTL PC#4 (2026-12-09 roll-in; swarm/LESSONS.md A65-A72; runs 20261125-OVV78 (24-054 P130) and 20261130-DTL (26005 P1.01/P4.02))
+- Scout and plan from a plot of the CURRENT DWG (publish a before-plot), not the last issued PDF: the OVV DWG had a
+  main and a sub-meter removed by hand since Bulletin 1; three scouts hunted entities that no longer existed (A65).
+- Whole-model searches: vlax-for ModelSpace + vla-GetBoundingBox; ssget fence/crossing only sees on-screen objects
+  (CTAB was a paper layout), group-10 filters miss OCS objects (A66).
+- Saved originals for CHECK keep full precision (rtos x 2 8), not vl-prin1-to-string (6 significant digits): OVV T3
+  CHECK false-failed on edited labels (A67).
+- Label clouds wrap the whole label (size + WSFU lines); cloud copied leaders by their text box; cap symbols
+  >= 1/4in on paper (24in in model at 1:96) (A68).
+- A value that lives in an xref (DTL: the riser label was MLEADER 73BE in xref 02_X_Model/XP_1F.dwg): edit and save
+  the xref DWG as its own task, then a host task reloads and plots; the host expected.json is the plotted text (A69).
+- Proxy Information / unresolved-xref modals: PLAN returns "WARN modal-risk" when it finds unresolved xrefs or proxy
+  objects; the xref reload is the last call of RUN; dialog_check, Jeremy dismisses, then CHECK as its own call
+  (DTL-PC4-T5: "Timeout waiting for result" on CHECK and on a trivial CTAB call) (A70).
+- Unplotted copies of the old value (DTL: block A$C1afa4168, never inserted, still held 6000/2000 MBH): CHECK reports
+  plotted and unplotted counts separately; expected.json lists each unplotted copy as left alone (A71).
+- AUDIT via execute_lisp returns no count: post_warnings null "audit not readable", DBMOD first/last; "unchanged"
+  items need the scout's pre-run count in expected.json (A72).

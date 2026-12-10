@@ -19,6 +19,9 @@ How a dialog is recognised (per visible top-level window of the process):
   - an owned window whose owner is disabled (any modal: WPF/WinForms dialogs in Revit, AutoCAD alerts).
   Docked/floating palettes (AutoCAD Sheet Set Manager, Blocks, ...) leave the main window enabled and are skipped.
   A main window that is disabled with no dialog found is reported as "blocked (modal not found)".
+  A visible class "#32768" window (Win32 popup / context menu) is reported as state "menu open": an open menu
+  stalls the bridge while the app still responds and its main window stays enabled (LESSONS O65, 24-071 POC
+  2026-12-03). Ask Jeremy to press Esc; never send keys yourself.
 Text: child-window text via WM_GETTEXT with a 500 ms timeout; if that finds no message text (TaskDialogs draw
 their own), UI Automation names, but only when the process is responding (UIA can hang on a hung app).
 Swarm: LESSONS.md O23. Built 2026-11-04.
@@ -141,9 +144,11 @@ foreach ($p in $procs) {
         dialogs = @()
     }
     $i = 0
+    $menus = 0
     foreach ($h in [DlgCheck.Native]::TopWindows([uint32]$p.Id)) {
         $cls = [DlgCheck.Native]::ClassOf($h)
         if ($h -eq $main -and $cls -ne '#32770') { continue }   # a process whose only window is a dialog reports it as main
+        if ($cls -eq '#32768') { $menus++; continue }   # popup / context menu (O65)
         $owner = [DlgCheck.Native]::GetWindow($h, 4)   # GW_OWNER
         $ownerDisabled = ($owner -ne [IntPtr]::Zero) -and (-not [DlgCheck.Native]::IsWindowEnabled($owner))
         if (-not ($cls -eq '#32770' -or $ownerDisabled)) { continue }
@@ -181,7 +186,9 @@ foreach ($p in $procs) {
     }
     $state = 'clear'
     if (-not $p.Responding) { $state = 'not responding' }
+    $app.popup_menus = $menus
     if ($app.dialogs.Count -gt 0) { $state = 'dialog open' }
+    elseif ($menus -gt 0) { $state = 'menu open (#32768 popup/context menu: ask Jeremy to press Esc)' }
     elseif ($mainEnabled -eq $false) { $state = 'blocked (main window disabled, modal not found)' }
     $app.state = $state
     if ($state -ne 'clear') { $blocked = $true }

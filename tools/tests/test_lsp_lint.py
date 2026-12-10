@@ -109,6 +109,27 @@ def test_existing_warnings_stay_warnings():
     assert not errors and {w[0] for w in warnings} >= {"W1", "W4"}
 
 
+# ---- E5 (A73): command passed as a value (WA16-T21 UNDO group via vl-catch-all-apply 'command)
+def _errs(text):
+    errors, _ = lsp_lint.lint(str(write_tmp(text)))
+    return [e for e in errors if e[0] == "E5"]
+
+
+def test_e5_quoted_command_in_catch_all():
+    assert len(_errs('(defun c21:undo-begin () (vl-catch-all-apply \'command (list "_.UNDO" "_Begin")))')) == 1
+
+
+def test_e5_function_command_and_apply():
+    assert len(_errs('(defun x:a () (apply (function vl-cmdf) (list "_.REGEN")))')) == 1
+    assert len(_errs("(defun x:b () (mapcar 'command-s (list \"_.REGEN\")))")) == 1
+
+
+def test_e5_direct_call_is_only_w4():
+    errors, warnings = lsp_lint.lint(str(write_tmp('(defun x:c () (command "_.REGEN"))')))
+    assert not [e for e in errors if e[0] == "E5"], errors
+    assert [w for w in warnings if w[0] == "W4"], warnings
+
+
 if __name__ == "__main__":
     import sys
     p, f = run_module_tests(globals())

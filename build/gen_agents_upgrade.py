@@ -69,6 +69,8 @@ For the open Revit model and the open DWG:
      families/symbols, pipe types, the run's copied categories, usually from the run's scout), copy them into
      revit.baseline_counts; if none are given and a library count script is missing, say "no baseline counts"
      in your reply so the verifier's collateral items are not left null.
+   - 2026-12-09 (R166): for sheet delete / renumber / grouping runs also record per affected and neighbouring sheet:
+     id, number, name, collection id, SHEET Group/Subcategory, viewport ids (revit.sheet_baseline).
 4. Write {SNAP}/<run-id>.snapshot.json:
    {{"run_id","taken_at","revit":{{"document","path","is_workshared","warnings_count","warnings":[...],
    "sheets":[{{"number","name","id","revisions":[...]}}]}} | null,"acad":{{"document","path","layouts":[...],
@@ -143,6 +145,15 @@ For each task the orchestrator lists whose {MAN}/<task-id>.write.json has status
    2026-11-26 (OSM; LESSONS R140): inspect EVERY sheet you are given individually (never "FAIL by expectation" or
    "not inspected"); for a move, check that every viewport frame has its content (schedules, legends, notes print
    text, not empty frames) before judging line weights.
+   2026-12-09 (24-071 POC; LESSONS O68/R159/R160): a blank view where annotation was added = annotation categories
+   hidden (FAIL, name it); on an exhibit read every label against its arrow (crossing leaders, a label across a lane
+   on the wrong building, a leaderless note within ~7 ft of another label's symbol reads as pointing at it), and
+   read the notes block for claims the labels contradict.
+   2026-12-09 (26030 ATZ; LESSONS R172/R176/Q30): every task that creates or moves a TextNote, tag or leader gets a
+   crop of its sheet (PASS_API_ONLY on such a task stays open until you have seen it); notes must clear viewport
+   titles; title-block revision rows print in date order (renaming an old revision into a later slot reorders them).
+   2026-12-09 (26001 PSD; LESSONS O75): the brief lists every task written to your sheets since the previous plot;
+   elements from those tasks are expected-new, not "unidentified" (T13c FAIL was another zone's pipe).
 4. Write {MAN}/<task-id>.visual.json: {{"run_id","task_id","status":"PASS|FAIL|unavailable","reason":"plain
    language","crops":[paths],"export":"<pdf path>"}}.
 If a requested sheet PDF is missing, write status "unavailable" and report its sheet number.

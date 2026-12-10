@@ -64,6 +64,23 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   align by GetModelToProjectionTransforms + GetProjectionToSheetTransform; family cleanups simulate deletes; kept-stem
   keys on both documents; pipe copies per level group; warnings are totals, not samples. Details and checklist
   23-30 in scripting-lessons "Parking move VPK + pipe copy VPP".
+  2026-12-09 (RLV + POC exhibit, R158-R163): link display = TYPE row + instance rows; read
+  AreAnnotationCategoriesHidden before annotating; count annotation by ElementOwnerViewFilter; pin label centres
+  offline from the live notes block, never search in the script; viewports "like" another gate on model points;
+  plain TextNotes are rewritten via TextNote.Text, not line deletes through TextRange. Details in scripting-lessons
+  "Link display RLV + POC exhibit".
+  2026-12-09 (SRF/SCO/VSC, R164-R167): sheet deletes allow only ids owned by the sheet or its revision schedule and
+  list the whole cascade in one dry run; set-parameter undo handles empty values; per-sheet baselines in
+  expected.json; Group vs number prefix decided before the spec. Active document re-read before each dispatch (O73).
+  2026-12-09 (ATZ, R168-R177, Q30): family swaps map connectors first; schedule growth moves neighbours; annotation
+  targets never by connector walk; viewport titles and section boxes in obstacle rules; per-sheet revision numbering
+  blocks ReorderRevisionSequence; revisions in date order; every annotation task gets a plot crop before it closes.
+  2026-12-09 (PSD, R178-R187): pipe-delete cascades allow hosted spots and log them first; counts by tracked ids;
+  scoped "nothing left" checks; Comments keys first; combo wye probed and HAND CONNECT fallback; PLAN collects all
+  errors; tag types checked for what they print; ChangeTypeId -1 = retyped in place; fall budget per main at plan time.
+  2026-12-09 (WA16, R188-R195): meter FU refresh by disconnect/reconnect; no clouds in 3D views (sheet-owned instead);
+  cloud merges gate on the verifier's box; annotation that clashes in the dry run is not created; type parameters
+  by spec with read-back; HAND-line follow-ups start with a find; recreated fittings verified by role.
 
 ## Revision clouds via the API
 - Draw the boundary loop **CLOCKWISE**: bottom-left → top-left → top-right → bottom-right → back to bottom-left.

@@ -418,6 +418,22 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
   Sheets, Views and Viewports in source and target (exact-case name, storage type, GUID, group, filled/empty counts;
   R128), the Keynoting Settings of both (file, numbering; R125), every annotation type the copied views use
   (filled-region, detail group, detail item, text; R132) and each view range's levels with whether the target has
+- 2026-12-09 (24-071 RLV + POC; LESSONS R158/R159/R163): before a view gets annotation, report
+  View.AreAnnotationCategoriesHidden (V/G "Show annotation categories in this view") along with the per-category
+  hidden flags; count view-owned annotation with ElementOwnerViewFilter. For link display report the TYPE row
+  (RevitLinkType: overrides, IsHidden, LinkedViewId by name) and each instance row separately. For a label re-layout
+  report each notes block's LIVE line count and top point (labels are laid out from it).
+- 2026-12-09 (24-071 SRF; LESSONS R164/R166/R167): for sheet delete / renumber / grouping tasks report, per affected
+  AND neighbouring sheet: id, number, name, collection id, SHEET Group/Subcategory/Category and viewport ids (the
+  planner copies them into expected.json); the delete cascade by OwnerViewId incl. view-owned GraphicsStyles of the
+  title-block revision schedule; and every sheet whose number prefix disagrees with its SHEET Group (a decision item).
+- 2026-12-09 (26030 ATZ; LESSONS R168/R171/R173): for a family swap list old and new connectors (domain, size, position
+  relative to the insertion point, direction); for tag moves each tag's host category/family; for revision tasks the
+  document's revision numbering mode (per project / per sheet).
+- 2026-12-09 (26001 PSD; LESSONS R185/R183): before a tag task, for each target family read the tag type's label
+  parameters, whether the host family has the tagged parameter (MEP_TAG) and what an existing tag of that type prints
+  on the target sheet; for a new fitting family, probe-place it in a rolled-back SubTransaction and report its branch
+  angle and placed size.
   them (R133).
 
 {harden_scout("revit")}
@@ -458,6 +474,11 @@ Load the `acad-conventions` skill first (Skill tool).
 - Zones (2026-11-25 (ATZ pass), A57, 2026-0022 EBR): when asked whether a zone is empty, report long axis-aligned LINEs
   that run past it (sheet division lines, e.g. AO E1 '104 MED 2': y 21.28/21.75 in the right strip, x 16.974 full
   height) separately as zone splits with coordinates, not as content; the orchestrator writes zone bounds from them.
+- 2026-12-09 (OVV78 + DTL; LESSONS A65/A66/A69/A71): scout from a plot of the CURRENT DWG (ask for a before-plot), not
+  the last issued PDF (OVV: the DWG had been hand-edited since). Whole-model searches iterate vlax-for ModelSpace +
+  GetBoundingBox; ssget fence/crossing only sees on-screen objects and group-10 filters miss OCS objects. When a
+  value lives only inside an xref (nested name XREF/HANDLE, e.g. DTL XP_1F/73BE MLEADER), say so and name the xref
+  DWG; report copies of the value in blocks that are never inserted / never plotted as a separate list.
 
 {harden_scout("acad")}
 {COMMON}
@@ -772,6 +793,77 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          Pipe copies (R155): one level group per call (about 250 elements), map json per group, cross-group join repair
          to earlier groups' maps, FailuresProcessing captured through Commit. Tag scopes (R149): a host's level is
          LevelId, the reference level or INSTANCE_SCHEDULE_ONLY_LEVEL_PARAM.
+       * 2026-12-09 (24-071 RLV + POC exhibit, LESSONS R158-R163; scripting-lessons "Link display RLV + POC exhibit"):
+         Link display (R158): V/G Revit Links has a TYPE row (RevitLinkType: custom/linked view, on/off) and INSTANCE
+         rows; copy GetLinkOverrides/SetLinkOverrides and IsHidden/HideElements for every non-nested RevitLinkType AND
+         every RevitLinkInstance; retarget LinkedViewId by view name in the link document. Hidden state is
+         Element.IsHidden(view), not part of the overrides.
+         Annotation (R159): a script that creates annotation in a view first reads View.AreAnnotationCategoriesHidden
+         (NO_GO when true unless the task says to switch it on); count view-owned annotation with
+         ElementOwnerViewFilter, never FilteredElementCollector(doc, viewId); a symbol's rotation comes from
+         GetTransform().BasisX (LocationPoint.Rotation throws).
+         Label layouts (R160/R163): the script never searches for label spots: every label centre is pinned in the
+         spec (checked offline against the LIVE notes-block extent: line count x 3.2 ft from its top at 1:192), the
+         script places exactly and gates on live geometry (TextNote Width, leader End). A new leader to an existing
+         label uses TextNote.AddLeader.
+         Viewports (R161): a different view placed "like" an existing one gates on model-point alignment and the
+         drawing area, never on equal viewport boxes.
+         TextNote edits (R162): read each line's B/U/I first; all-plain notes are rewritten through TextNote.Text from
+         the kept original lines (deleting a whole line through GetFormattedText/TextRange corrupted the next line);
+         gate every line by read-back; moved notes gate against LIVE centres, never a layout file's boxes.
+       * 2026-12-09 (24-071 SRF/SCO/VSC sheet organisation, LESSONS R164-R167):
+         Sheet deletes (R164): a sheet with a title-block revision schedule cascades to its SketchPlane, the title
+         block, the revision-schedule view + ScheduleSheetInstance, Viewports and view-owned GraphicsStyles; allow
+         exactly the ids whose OwnerViewId is the sheet or that schedule, NO_GO any other owner, and the dry run
+         classifies and returns EVERY cascade id (category, class, owner) before deciding, never the first reject
+         (SRF-SHT-T1 took 3 dry runs, one new class each).
+         Set-parameter / collection scripts (R165): old and new values may be empty strings or InvalidElementId; the
+         dry run applies the undo (swap old/new) once on one sheet inside the rolled-back transaction.
+         The header carries a one-line example params array; mode is exactly `dryrun` or `write` (O72).
+       * 2026-12-09 (26030 Aritzia run 20261209-ATZ, LESSONS R168-R177; scripting-lessons "Aritzia 26030 ATZ 12-09"):
+         Family swaps (R168): map old vs new connectors (domain, size, relative position, direction) per rotation;
+         a pipe-connected connector that moves > 1 ft = swap + reroute or HAND, never a plain swap.
+         Schedules on sheets (R169): a row insert also moves every ScheduleSheetInstance the growth would hit, then the
+         overlap gate runs. Annotation targets (R170/R175): from the scout's element id or a geometry + size search at
+         the leader end, never a connector walk; a re-pointed leader whose candidate is a large cluster or does not
+         contain the named target is HAND. Multi-part scripts gate each part (PARTIAL_GO). Tag moves (R171) accept
+         pipe, fitting and family-instance hosts or split equipment tags into their own task.
+         Sheet notes by viewports (R172): every viewport's title (GetLabelOutline, sanity-checked) is an obstacle; an
+         uncropped drafting viewport anchors on its box min corner; note height = max(lines x size x 1.7, Height after
+         Regenerate). Obstacle collectors skip OST_SectionBox and hidden elements/categories (R174).
+         Revision API (R173): ReorderRevisionSequence is invalid with per-sheet numbering; GetProjectionToSheetTransform
+         throws on drafting-view viewports (use GetBoxOutline). Revisions that print in date order are created in date
+         order (R176). Deleting a wye/tee that joins two pipes = delete + rejoin in the same group, slope checked; two
+         such targets = two dry-run GOs before either commits (R177).
+       * 2026-12-09 (26001 Amara Bay pool-deck storm, run 20261202-PSD, LESSONS R178-R187; 14 NO_GO dry runs, 11 debug
+         cycles; scripting-lessons "Amara Bay pool deck PSD"):
+         Pipe-delete cascades (R178) also allow OST_SpotElevations / OST_SpotSlopes hosted on the deleted pipes; read
+         each spot (view, xy, value, host) after the simulated delete and write a SPOT log BEFORE the real delete; a
+         guard fix is patched into every sibling script of the run in the same pass.
+         Self-check counts (R179) come from ids tracked at creation (returns, GetAddedElementIds), never Comments
+         prefixes; "nothing left" checks (R180) are scoped to the edited system, others are INFO rows. Protect lists
+         (R181) are split at start into present / already-absent; only present ids are re-checked. Lookup keys in
+         Comments (R182) stay at the START of Comments; later text goes after them.
+         Combo wye '120D_Wye 8th Bend Tee Reducing' (R183): 90-deg branch, places at 6 in, Nominal Radius does not
+         resize it; probe the real fitting in a rolled-back SubTransaction first; each wye entry in its own
+         SubTransaction, a failure leaves the arm OPEN with Comments '<task> <arm> HAND CONNECT TO LEADER <n>'
+         (counted, not a failure). PLAN/CHECK never early-return (R184): collect every error, return all; caps are
+         computed in the dry run, never guessed. Tags (R185): never write work notes into Comments when the tag type
+         prints Comments. IndependentTag.ChangeTypeId returns InvalidElementId when it retyped in place = success
+         (R186); read id + GetTypeId back; save LeaderEndCondition in the restore file.
+       * 2026-12-09 (25-021 Morning Vista WA16, run 20261207-WA16, LESSONS R188-R195; scripting-lessons "Morning Vista
+         WA16"):
+         Meter FU (R188): a type edit (CWFU) on a water meter whose connectors both flow Out does not refresh pipe
+         Fixture Units: DisconnectFrom each pair in one committed transaction, ConnectTo the same partners in a
+         second, verify the connection snapshot is identical, read pipe FU after the commit; probe
+         GetAssociateFamilyParameterId first (an associated connector's AssignedFixtureUnits cannot be set).
+         Clouds (R189/R190): never in a 3D view (a sheet-owned cloud around the viewport content instead); a cloud
+         delete cascades to its delta tag, sketch lines and sketch dimensions (~22 ids): allow those classes only;
+         merges gate overlap on the verifier's box (vertex bbox in view axes incl. arc margin).
+         Annotation with a dry-run clash (R191) is NOT created in the real run: it stays on the HAND list in
+         write.json. Type parameters (R192): read the Definition data type; electrical specs take internal units
+         (UnitUtils.ConvertToInternalUnits: 230 V = 2475.699); report spec, written and read-back; a leftover 0/blank
+         is FAIL. A task built from a HAND line starts with the script's read-only find mode (R193).
      Also write {SCRIPTS}/<task-id>.cleanup.cs that deletes exactly the created elements, taking their ids from
      `parameters` (string ids), and returns what it deleted.
 """
@@ -846,6 +938,17 @@ SCRIPTER_ACAD_OUT = f"""   - AutoCAD: {SCRIPTS}/<task-id>.lsp defining named com
        rotation. A cond clause whose test is (and ...) with no body returns T: setq the value inside the test, return it.
      - Zones (A57): long axis-aligned LINEs that run past a zone (sheet division lines) are BOUNDARIES that split it: a
        clash for placement, not content that makes the zone "not empty". Take zone bounds from the scout's split lines.
+     2026-12-09 (OVV78 + DTL, LESSONS A66-A72; acad-conventions scripting-lessons "OVV78 + DTL PC#4"):
+     - Searches (A66): vlax-for ModelSpace + GetBoundingBox, never ssget fence/crossing (on-screen only) for a
+       whole-model search. Saved originals for CHECK keep full precision (rtos 8 decimals), never vl-prin1-to-string
+       (A67: CHECK false-failed on edited labels). Label clouds wrap the whole label incl. the size AND FU lines;
+       cap symbols >= 1/4in on paper (A68).
+     - Xref values (A69): a value inside an xref is edited in the xref DWG as its own task; the host task only
+       reloads and plots, and its expected.json is the plotted text. Never edit the host to fake it.
+     - Modal risk (A70): PLAN that finds unresolved xrefs or proxy objects returns "WARN modal-risk" (not "PLAN ok");
+       an xref reload is the LAST bridge call of a RUN, CHECK is a separate call.
+     - Leftover copies (A71): CHECK counts plotted copies and unplotted copies (blocks not inserted) separately;
+       expected.json lists each unplotted copy as "left alone" (id, value, reason).
      Before you hand an .lsp back, run these yourself and report each result (the guard allows them since 2026-11-09;
      the orchestrator does not run them for you):
        `python {SWARM}/tools/lsp_lint.py <file>` -> 0 errors (a hook also checks every .lsp you write); treat W5/W6/W7
@@ -1074,6 +1177,17 @@ Load the `revit-conventions` skill first.
   task's real post_warnings. Run flags (allowdev, allowgaps=<n>) come from the task brief / task.json, never from
   memory; a NO_GO line that names a flag goes back to the orchestrator. A dry-run-only task (held for Jeremy) is
   recorded as status "skipped" with reason "dry run only, held for Jeremy" and COUNTS done=0 (never "success").
+- 2026-12-09 (24-071 POC; LESSONS O65/O67/O66): a bridge TIMEOUT with tools/dialog_check.ps1 CLEAR is not over:
+  dialog_check now reports "MENU OPEN" for a #32768 popup/context menu; on MENU OPEN or a stall with ~0 Revit CPU,
+  stop and report it (Jeremy presses Esc), then the orchestrator reconciles read-only; never resend. Save the bridge
+  reply as <task>.<req>.reply.txt, never to a path the script writes (scripts own <task>.<mode>.<req>.result.txt;
+  overwriting it lost POC-CLN R5's full-precision record). A task.json edited after its precheck makes that precheck
+  stale: report NOT_RUN and ask for a fresh precheck.
+- 2026-12-09 (24-071 SRF; LESSONS O72/O73): the params array and mode word come verbatim from task.json "operation"
+  (`dryrun` | `write`); before each dispatch after a pause, read the active Document.Title and compare it with the
+  task's document: a mismatch = stop, report "activate <model>" (SRF-SHT D3 ran against the wrong model's title).
+  The script's line-2 header declares its parameter contract (mode word, request id, R101_GO token, flags such as
+  skip_drains); send exactly that vector (PSD T16 RUN-1 / T23 mode word).
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}
@@ -1169,6 +1283,12 @@ Load the `anthropic-skills:autocad-mcp-drafting` skill first, then the `acad-con
   deciding to replot (a 2 KB file is a failed plot). Regen/plot raise DBMOD; that is not an edit.
 - If a script fails with "bad function: '<string>'", a symbol was clobbered by an earlier setq in this session
   (22-022: abs). Report (type <symbol>) for the functions the script calls and any symbol holding that string; do
+- 2026-12-09 (DTL + OVV78; LESSONS A70/A72/O69): a PLAN reply with "WARN modal-risk" (unresolved xrefs, proxy
+  objects: Proxy Information modal) goes back to the orchestrator before RUN; an xref reload is your last call of the
+  RUN; then stop, the orchestrator runs tools/dialog_check.ps1 and Jeremy dismisses any modal; CHECK is a separate
+  call (DTL-PC4-T5 timed out on CHECK after a reload). AUDIT counts are not readable through the bridge: write
+  post_warnings null with "audit not readable" and record DBMOD at the first and last call. If the snapshot lives
+  in the project folder, use the path the orchestrator gives (O69), never swarm/snapshots/ by default.
   not reload or edit around it yourself.
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", ACAD_SAVE_RULE)}
@@ -1295,11 +1415,20 @@ anything in AutoCAD.
   schedule header + body cell text, owned element count per view, grid names per view, link LinkedViewId and visible
   categories. An item checked by counts only is null "PASS_COUNTS_ONLY: content not compared" (the OSM API verifies
   passed while 16 P0 sheets printed empty schedules).
+- 2026-12-09 (25-021 WA16; LESSONS R195/R191): recreated fittings are checked by role and connection, not by id; an
+  annotation item the write.json lists as HAND / not created is not an overlap FAIL.
+- 2026-12-09 (DTL; LESSONS A71/A72): an AutoCAD "old value gone" item counts plotted copies only and lists the
+  unplotted ones the expected.json marks "left alone"; an "unchanged" item compares with the pre-run count from
+  expected.json (no count there = "needs a baseline count"), and post_warnings null "audit not readable" is accepted.
 - 2026-11-30 (VPP; LESSONS R156/R157/O62): after a model-element copy compare, per sheet view, the count of copied
   categories VISIBLE in the view (FilteredElementCollector(doc, viewId)) in source and target; a difference is an
   item for Jeremy (R25 hid pipes by per-view workset visibility that VG did not copy). A tag-twin compare checks
   LeaderEndCondition only when HasLeader is true. "No collateral" items compare with baseline counts from the
   snapshot / scout; with no baseline say "needs a baseline count", not a bare null.
+- 2026-12-09 (24-071 POC; LESSONS O68/R159/R158): a label/exhibit task needs a CONTENT check: every label's text
+  matches its source (an arrow moved off the model exit says 'EST. INV.', not 'INV.') and every notes-block claim is
+  re-tested against the labels; count view-owned annotation with ElementOwnerViewFilter. Link display items read the
+  RevitLinkType row AND each instance row.
 - Your reply: the status (PASS / PASS_API_ONLY / FAIL) and the list of failed item ids. Nothing else.
 
 {HARDEN_VERIFIER}

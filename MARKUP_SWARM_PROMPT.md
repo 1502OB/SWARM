@@ -453,3 +453,19 @@ CRASH, REOPEN, DISCARD
     c. Warnings you state are totals re-read after each sync (R145); a held dry-run task is not "success" (O63).
     d. Prechecks (O64): writer_guard only lets script-checker write <task>.precheck.json, so a v2 precheck overwrites
        the v1 FAIL record: copy the old file aside (<task>.precheck.v1.json) yourself before re-prechecking.
+26. 24-071 R25 link display + POC exhibit, runs 20261130-RLV / 20261203-POC (2026-12-09 roll-in, LESSONS R158-R163,
+    O65-O68):
+    a. Writer TIMEOUT with dialog_check CLEAR: re-run tools/dialog_check.ps1 (it now reports MENU OPEN for a #32768
+       popup/context menu); ask Jeremy to press Esc, then reconcile read-only before any resend (O65).
+    b. task.json follows schemas/task.schema.json exactly (extra keys go in 'change'); any task.json edit makes its
+       precheck stale: re-precheck before the writer (O66).
+    c. Writers save replies as <task>.<req>.reply.txt; scripts own their result.txt (O67).
+    d. Exhibit/label rounds: pin label centres offline (R160/R163) and run a CONTENT pass, not only a visual (O68).
+    e. Writer briefs quote the params array / mode word verbatim from task.json and the script's line-2 header (O72);
+       before each dispatch after a pause, check the active document title against the task (O73).
+    f. Visual briefs list every task written to those sheets since their last plot (O75); every annotation task
+       lists its sheets so the visual pass crops it (Q30).
+    g. Plan-check rounds: audit our previous letter's claims against the live drawing at intake (P9); before copying
+       to L:, a same-purpose file by someone else = stop, diff, ask Jeremy, back it up (O71).
+    h. AutoCAD: xref-hosted values are two tasks; "WARN modal-risk" from PLAN goes to Jeremy before RUN; the xref
+       reload is the writer's last RUN call (A69/A70); give acad-writer the snapshot path explicitly (O69).
