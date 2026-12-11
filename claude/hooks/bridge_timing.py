@@ -8,7 +8,9 @@ import sys
 import time
 from pathlib import Path
 
-from paths import SWARM
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from paths import SWARM  # noqa: E402
+from projects import active_projects  # noqa: E402
 
 TOOLS = {"mcp__revit-mcp__": "revit", "mcp__autocad-mcp__": "acad"}
 EVENTS = {"PostToolUse": "ok", "PostToolUseFailure": "error"}
@@ -24,21 +26,25 @@ def record(payload, now):
         return
     if not math.isfinite(duration):
         return
-    manifests = Path(os.environ.get("SWARM_MANIFESTS_DIR", SWARM / "manifests"))
-    project = json.loads((manifests / "project.json").read_text(encoding="utf-8-sig"))
-    run_id = project.get("run_id", "")
-    if not re.fullmatch(r"[0-9]{8}-[A-Za-z0-9_-]+", run_id):
-        return
+    # 2026-12-11: several projects can be active (hooks/projects.py). The call is logged under every active run that
+    # uses this app; with more than one, the row says so ("shared_with") so run_queue report can discount it.
+    app_name = "autocad" if app == "acad" else app
+    runs = [p.get("run_id", "") for p in active_projects()
+            if app_name in [str(a).lower() for a in p.get("apps", []) or []]]
+    runs = [r for r in runs if re.fullmatch(r"[0-9]{8}-[A-Za-z0-9_-]+", r or "")]
     digest = hashlib.sha256(str(call_id).encode("utf-8")).hexdigest()
-    folder = SWARM / "logs" / f"{run_id}.bridge"
-    folder.mkdir(parents=True, exist_ok=True)
-    row = {"app": app, "tool": tool, "status": status, "duration_ms": duration, "finished_at": now}
-    path = folder / (digest + ".json")
-    try:
-        with path.open("x", encoding="utf-8") as stream:
-            json.dump(row, stream)
-    except FileExistsError:
-        pass
+    for run_id in runs:
+        folder = SWARM / "logs" / f"{run_id}.bridge"
+        folder.mkdir(parents=True, exist_ok=True)
+        row = {"app": app, "tool": tool, "status": status, "duration_ms": duration, "finished_at": now}
+        if len(runs) > 1:
+            row["shared_with"] = [r for r in runs if r != run_id]
+        path = folder / (digest + ".json")
+        try:
+            with path.open("x", encoding="utf-8") as stream:
+                json.dump(row, stream)
+        except FileExistsError:
+            pass
 
 
 if __name__ == "__main__":

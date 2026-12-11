@@ -226,7 +226,7 @@ order), a section per requirement, an execution order section (batches that can 
 "Open questions" (one per item, addressed to a person, answerable yes/no or with a value).
 
 ## Task manifests (one per executable change)
-For every executable change also write {MAN}/<task-id>.task.json (task ids <prefix>-R<n>-T<m>, prefix = task_prefix in project.json, e.g. C22-R1-T1, so ids are unique per
+For every executable change also write {MAN}/<task-id>.task.json (task ids <prefix>-R<n>-T<m>, prefix = task_prefix in {POINTER}, e.g. C22-R1-T1, so ids are unique per
 project and each traces to its
 requirement) in the strict schema {SWARM}/schemas/task.schema.json (2026-11-04; writers refuse anything else). The
 orchestrator gives you the run id. Required keys:
@@ -401,7 +401,7 @@ signature copied EXACTLY (signature.txt, else the email_items signature). If nei
   has marked "mismatch" or "unverified". Write "[PENDING - JEREMY TO REVIEW]" for those items.
 - Read {MAN}/scope_flags.json if present. Any requirement flagged "out_of_scope" or "other_discipline" is not
   reported as completed, even if its verify result is PASS. Write it as pending with the flag reason.
-- Read {SWARM}/ledger/<project>.comments.json if present (project = project_number in project.json). When responding
+- Read {SWARM}/ledger/<project>.comments.json if present (project = project_number in {POINTER}). When responding
   to a comment that existed in a prior plan check round, reference the prior round's response number and date.
 - Treat a verify status of "PASS_API_ONLY" as not passed (overall_pass is false for it).
 

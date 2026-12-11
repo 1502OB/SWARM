@@ -229,7 +229,7 @@ Rules: quote; never guess a status you cannot see (use "unknown"); never edit an
 
 ## Comment ledger (swarm-upgrade 2026-11-04; added to the history above, it does not replace it)
 Maintain {SWARM}/ledger/<project>.comments.json across plan check rounds (project = project_number in
-{SWARM}/manifests/project.json). Shape: {{"project": "...", "entries": [{{"key": "<round>-<comment no>",
+{SWARM}/manifests/active/<task_prefix>.json). Shape: {{"project": "...", "entries": [{{"key": "<round>-<comment no>",
 "sheet": "...", "text": "verbatim, first ~300 chars", "history": [{{"round": "PC1", "date": "YYYY-MM-DD",
 "status": "open|responded|resolved|carried_over", "response_no": null, "response_date": null, "note": "..."}}]}}]}}
 - When doc-scout produces a new work_items.json, match each comment to existing ledger entries by comment number,

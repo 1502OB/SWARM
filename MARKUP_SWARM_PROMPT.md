@@ -60,7 +60,7 @@ brackets point to the evidence; `python tools/lessons_open.py --grep <id>` shows
   Bluebeam (PDF markups), Microsoft 365 (agents get Outlook and Teams READ tools only), Egnyte (agents get
   search/list/read only), Claude in Chrome (you only).
 - <SWARM_ROOT> subfolders: inputs/ (PDFs, Bluebeam .csv/.xml exports, .eml/.msg.txt, optional signature.txt) ·
-  crops/ · manifests/ (only project.json, the active-project pointer the hooks read) · scripts/ · locks/ · tasks/ ·
+  crops/ · manifests/ (active/<task_prefix>.json = the active-project registry the hooks read; project.json is legacy) · scripts/ · locks/ · tasks/ ·
   output/ · tools/ · library/ (reviewed scripts, incl. read-only Revit scout scripts, library/README.md) · archive/.
   All run files go to <project_folder>/manifests/.
 - Skills: revit-conventions, revit-api, acad-conventions, autocad-api, anthropic-skills:autocad-mcp-drafting,
@@ -138,23 +138,28 @@ Step 0: BRIDGES AND POINTER.
   Revit: `get_project_info(health=true)` (five-second budget) returns the active document title and identity; busy
   = wait for the active Revit operation before another call. Unavailable = use the dialog check (section 8); the
   Revit MCP must carry the health patch in README.md. The first revit-scout call (library scout-doc.cs) returns
-  Document.Title + version: compare with project.json before any other Revit work. Wrong document or a hang: check
+  Document.Title + version: compare with your project copy / registry entry before any other Revit work. Wrong document or a hang: check
   every %APPDATA%/Autodesk/Revit/Addins/<year>/revit_mcp_plugin/mcp-port.txt against the running Revit
   (revit_instance status; with two Revits live use revit_instance select) [O37]. An index from another document is
   rebuilt [O34].
   AutoCAD: `system health` (file IPC liveness; lisp_alive false = reload mcp_dispatch.lsp; busy = another call is
   running) and `drawing info` (exact drawing path). Falls back to
   ezdxf = stop live work and follow the reconnect procedure.
-  project.json (swarm/manifests/project.json) is SHARED by every swarm session; others overwrite it mid-run. First
-  check both locks read "released", back up the current one as project.json.<number>.bak, then write ours from
-  Python or Bash (never PowerShell Set-Content: a UTF-8 BOM makes project_app_guard block every call) and check it with
-  json.load:
+  Several projects can run at once (2026-12-11, O80): never overwrite swarm/manifests/project.json (another live
+  session may own it; overwriting it blocked the other run's agents and run_queue ping-ponged it back). Instead write
+  the project's OWN copy <project_folder>/manifests/project.json from Python or Bash (never PowerShell Set-Content: a
+  UTF-8 BOM breaks the guards), check it with json.load, and register it:
+  `python tools/project_pointer.py register <project_folder>/manifests/project.json` -> swarm/manifests/active/
+  <task_prefix>.json (24 h, `touch <prefix>` to extend; `list` shows every active project; a prefix held by another
+  project is refused, pick another). Release it at the end of the run: `python tools/project_pointer.py release
+  <prefix>`. Fields:
   {"project_number","project_name","project_folder":"swarm/<Egnyte name>","task_prefix":"<C22-style code>",
    "egnyte_folder":"/Shared/Projects/<year>/<name>","apps":["revit"|"autocad"],"revit_document":"<open model name>"|null,
    "acad_document":"<open DWG name>"|null,"revit_document_id":"<cloud model key or central/local path>"|null,
    "acad_document_id":"<full DWG path>"|null,"run_id":"<run id>","other_discipline_response":null}
-  Copy it to <project_folder>/manifests/project.json. `run_queue.py start` then checks the pointer before every
-  stage and restores ours from that copy if another session changed it (section 6). Wrong document open: stop and
+  Hooks allow an app while ANY active project lists it; agents find their project from the task-id prefix
+  (`project_pointer.py which <task-id>`). `run_queue.py start` re-registers our entry from the copy if it expired or
+  was removed, and never touches another project's (section 6). Wrong document open: stop and
   ask. Agents' hooks block any app not in "apps". Bluebeam inputs that need the Bluebeam MCP: Revu must already be
   running before the session starts.
   Run id: YYYYMMDD-HHMM or YYYYMMDD-<WORD> (e.g. 20261119-VSV). Task ids: <prefix>-R<n>-T<m> or <prefix>-<WORD>-T<n>
@@ -186,7 +191,7 @@ Step 1b: MISSING-INPUTS GATE. Merge doc_references.json and email_items.json `re
 Step 2: requirements-analyst.
 Step 3: revision-planner, then scope-guard and code-checker on its output (in parallel).
 Step 4: HUMAN GATE. Show the open questions only (other_discipline items are not questions) and the scope flags. If
-  project.json has no other_discipline_response, propose one standard sentence and save it once approved. The user
+  the project copy has no other_discipline_response, propose one standard sentence and save it once approved. The user
   answers and resolves conflicts; re-run the planner; the user says "go". Model-wide or shared-type writes (system
   types, project units) need Jeremy's explicit OK for that batch. Cross-document moves: Jeremy's Transfer Project
   Standards (Object Styles + Line Weights) is the FIRST step, and the planner's view-graphics task runs before
@@ -202,7 +207,8 @@ Step 7: `tools/run_queue.py <queue.json> report`; add the task timings to REPORT
 
 ## 6. Run queue, lanes and the model index
 - `python tools/run_queue.py <project>/manifests/<run-id>.queue.json init <plan.json>` (format in README.md). init
-  reads the project from swarm/manifests/project.json and writes <project_folder>/manifests/project.json if missing;
+  reads the project from <project_folder>/manifests/project.json when you pass --project-folder "swarm/<name>"
+  (else the legacy swarm/manifests/project.json), writes that copy if missing and registers the run (O80);
   set the stable document ids it cannot read there once with `run_queue.py <q> project --revit-document-id "<id>"
   [--acad-document-id "<path>"]` (the model-index steps below refuse without them). The main session owns all queue
   updates; every command prints one JSON line (exit 2 = input/state error, nothing saved). `ready` lists dispatchable stages; `start <stage>` before dispatch (it also
@@ -393,7 +399,7 @@ CRASH, REOPEN, DISCARD
   command in a separate short call. Attach/xref/publish: (swl:queue-command "...") only; confirm with a later read.
 - acad-ops opens DWGs listed in locks/acad_open_approved.txt (add the project's sheet folder, ending in "/", after the
   user approves it), switches the active drawing and saves in place after a verifier PASS (it runs merge_ops itself
-  after each save); it refuses to save if project.json is another project's. Writers, scouts and the verifier cannot
+  after each save); it refuses to save if its registry entry is another project's. Writers, scouts and the verifier cannot
   open drawings. Agents write <log>.attemptN.ops.json and never rewrite a shared log [A48]; after an acad-writer that
   logged to a shared log run `python tools/merge_ops.py <project folder>` yourself.
 - Open/close/rename [A30/A47/A57/A58]: open a DWG with Invoke-Item only between agent runs (the bridge `drawing open`

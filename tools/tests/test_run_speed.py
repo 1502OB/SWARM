@@ -206,7 +206,7 @@ def _swarm_root():
         root = Path(temp) / "swarm"
         (root / "manifests").mkdir(parents=True)
         with patch.object(model_index, "SWARM", root), patch.object(run_queue, "SWARM", root), \
-                patch.object(check_task, "SWARM", root):
+                patch.object(check_task, "SWARM", root), patch.object(run_queue.projects, "SWARM", root):
             yield root
 
 
@@ -302,25 +302,42 @@ def test_finish_uncertain_invalidates_whole_document():
         assert not data["scopes"] and "*" in data["invalidated_hard_ns"] and not data["stale_scopes"]
 
 
-def test_start_restores_foreign_pointer_or_refuses():
+def test_start_keeps_foreign_pointer_and_registers_own_entry():
+    """2026-12-11 concurrent projects: start never overwrites another project's pointer; it keeps its own
+    registry entry manifests/active/<task_prefix>.json alive, and refuses without a project copy."""
     with _swarm_root() as root:
         ours = _project(root)
         queue = root / "q.json"
-        _rq([queue, "init", _plan(root)])
-        foreign = {"project_number": "25-061", "project_folder": "swarm/25-061_Other", "run_id": "20261125-ZZZ"}
+        out = _rq([queue, "init", _plan(root)])[1]
+        entry = root / "manifests/active/E37.json"
+        assert entry.is_file() and out.get("project")
+        assert json.loads(entry.read_text())["run_id"] == "20261125-AAA"
+        foreign = {"project_number": "25-061", "project_folder": "swarm/25-061_Other", "run_id": "20261125-ZZZ",
+                   "task_prefix": "ZZZ", "apps": ["autocad"]}
         model_index.save_json(root / "manifests/project.json", foreign)
         code, out, _ = _rq([queue, "start", "scout"])
-        assert code == 0 and out["pointer_restored"] is True and out["status"] == "running"
-        raw = (root / "manifests/project.json").read_bytes()
-        assert not raw.startswith(b"\xef\xbb\xbf") and json.loads(raw)["project_number"] == ours["project_number"]
-        assert json.loads((root / "manifests/project.json.25-061.bak").read_text())["run_id"] == "20261125-ZZZ"
-        # no project copy: refuse with exit 2, nothing started
-        (root / "25-037_Test/manifests/project.json").unlink()
+        assert code == 0 and out["pointer"] == "ok" and out["status"] == "running"
+        assert json.loads((root / "manifests/project.json").read_text())["project_number"] == "25-061"  # untouched
+        assert not list((root / "manifests").glob("project.json.*.bak"))
+        # our entry removed (e.g. released or expired): start re-registers it, still without touching project.json
+        entry.unlink()
         _rq([queue, "finish", "scout", "pass"])
-        model_index.save_json(root / "manifests/project.json", foreign)
-        code, out, err = _rq([queue, "start", "write"])
+        code, out, _ = _rq([queue, "start", "write"])
+        raw = entry.read_bytes()
+        assert code == 0 and out["pointer_registered"].endswith("active/E37.json")
+        assert not raw.startswith(b"\xef\xbb\xbf") and json.loads(raw)["project_number"] == ours["project_number"]
+        assert json.loads((root / "manifests/project.json").read_text())["project_number"] == "25-061"
+        # a prefix held by another project is refused
+        model_index.save_json(entry, dict(foreign, task_prefix="E37", expires_at=9e12))
+        _rq([queue, "finish", "write", "pass"])
+        code, out, err = _rq([queue, "start", "check"])
+        assert code == 2 and "registered to project 25-061" in err
+        # no project copy: refuse with exit 2, nothing started
+        entry.unlink()
+        (root / "25-037_Test/manifests/project.json").unlink()
+        code, out, err = _rq([queue, "start", "check"])
         assert code == 2 and "no project copy" in err
-        assert model_index.load_json(queue)["stages"]["write"]["status"] == "pending"
+        assert model_index.load_json(queue)["stages"]["check"]["status"] == "pending"
 
 
 def test_check_task_live_reresolve_accepts_write_staleness_only():

@@ -16,10 +16,11 @@
     python tools/run_queue.py <queue.json> report
 
 init stores project_folder, project_number, revit_document_id and acad_document_id from swarm/manifests/project.json
-(flags override) and writes <project_folder>/manifests/project.json (the project's own copy) if it is missing.
-start re-checks the shared pointer swarm/manifests/project.json: if its project_number, project_folder or run_id
-is not this queue's, it backs the foreign pointer up as project.json.<their number>.bak and restores the project's
-own copy with this run_id ("pointer_restored" in the output); with no own copy it refuses (exit 2).
+(flags override), writes <project_folder>/manifests/project.json (the project's own copy) if it is missing, and
+registers the run in the active-project registry swarm/manifests/active/<task_prefix>.json (claude/hooks/projects.py).
+start re-checks that registry entry (2026-12-11, concurrent projects): if it is missing, expired or not this run's, it
+re-registers it from the project's own copy with this run_id ("pointer_registered" in the output). It never writes
+swarm/manifests/project.json and never touches another project's entry; with no own copy it refuses (exit 2).
 finish does the model-index work (app = the stage lane, revit/acad only): --scout merges the scout's index_scopes,
 --invalidate invalidates the named scopes (reason write), --invalidate-all and every `uncertain` outcome invalidate
 the whole document (reason uncertain). Merge runs before invalidate. The attempt records it as "index".
@@ -31,12 +32,15 @@ from collections import Counter
 from graphlib import TopologicalSorter
 import json
 import re
-import shutil
 import time
 from pathlib import Path
 
+import sys
 import model_index
 from model_index import SWARM, identity, load_json, save_json
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "claude" / "hooks"))
+import projects  # noqa: E402
 
 BRIDGES = {"revit", "acad"}
 LANES = BRIDGES | {"offline", "tracker", "human"}
@@ -172,7 +176,16 @@ def read_pointer():
 
 
 def project_from_pointer(overrides):
+    """The project for init: its own copy <project_folder>/manifests/project.json when --project-folder names one
+    (2026-12-11: the shared pointer may belong to another live project), else swarm/manifests/project.json."""
     pointer = read_pointer()
+    folder = overrides.get("project_folder")
+    if folder:
+        own = project_copy_path({"project_folder": folder})
+        if own is not None and own.is_file():
+            data = load_json(own)
+            if isinstance(data, dict):
+                pointer = data
     project = {key: pointer.get(key) for key in PROJECT_FIELDS}
     project.update({key: value for key, value in overrides.items() if value is not None})
     return project, pointer
@@ -198,36 +211,43 @@ def init_project_copy(project, pointer, run_id):
     return None
 
 
-def check_pointer(queue):
-    """("unchecked"|"ok", None) or ("restore", (foreign pointer, our pointer)); raises when it cannot restore."""
-    project = queue.get("project")
-    if not project or not project.get("project_number"):
-        return "unchecked", None
-    pointer = read_pointer()
-    if (pointer.get("project_number") == project["project_number"] and pointer.get("run_id") == queue["run_id"]
-            and same_folder(pointer.get("project_folder"), project.get("project_folder"))):
-        return "ok", None
+def _own_copy(queue, project):
     copy_path = project_copy_path(project)
     if copy_path is None or not copy_path.is_file():
         where = copy_path.as_posix() if copy_path else "<no project_folder>"
-        raise ValueError(f"swarm/manifests/project.json is not this run's (project {pointer.get('project_number')}, "
-                         f"run {pointer.get('run_id')}) and no project copy exists at {where}; restore it by hand")
+        raise ValueError(f"run {queue['run_id']} has no project copy at {where}: write it (Step 0), then "
+                         f"tools/project_pointer.py register <that file>")
     own = load_json(copy_path)
     if own.get("project_number") != project["project_number"]:
         raise ValueError(f"{copy_path.as_posix()} is for project {own.get('project_number')}, not "
-                         f"{project['project_number']}; restore the pointer by hand")
-    return "restore", (pointer, dict(own, run_id=queue["run_id"]))
+                         f"{project['project_number']}; fix the project copy by hand")
+    if not own.get("task_prefix"):
+        raise ValueError(f"{copy_path.as_posix()} has no task_prefix; the registry is keyed by it")
+    return dict(own, run_id=queue["run_id"]), copy_path
 
 
-def restore_pointer(pointer, own):
-    path = pointer_path()
-    backup = None
-    if path.exists():
-        tag = re.sub(r"[^A-Za-z0-9_.-]", "_", str(pointer.get("project_number") or "unknown"))
-        backup = path.with_name(f"project.json.{tag}.bak")
-        shutil.copyfile(path, backup)
-    save_json(path, own)  # Python json, UTF-8 without BOM
-    return backup
+def check_pointer(queue):
+    """("unchecked"|"ok", None) or ("register", (own entry, source path)); raises when it cannot register.
+
+    2026-12-11: the shared swarm/manifests/project.json is no longer restored (that knocked out other live
+    projects). Each run keeps its own registry entry swarm/manifests/active/<task_prefix>.json alive instead."""
+    project = queue.get("project")
+    if not project or not project.get("project_number"):
+        return "unchecked", None
+    own, source = _own_copy(queue, project)
+    entry = projects.registered().get(own["task_prefix"])
+    if entry and entry.get("project_number") not in (None, project["project_number"]):
+        raise ValueError(f"task_prefix {own['task_prefix']} is registered to project {entry.get('project_number')} "
+                         f"({entry.get('_source')}); pick another prefix")
+    if (entry and entry.get("run_id") == queue["run_id"]
+            and same_folder(entry.get("project_folder"), project.get("project_folder"))):
+        return "ok", None
+    return "register", (own, source)
+
+
+def restore_pointer(own, source):
+    """Register (or refresh) this run's registry entry; returns its path. Never writes project.json."""
+    return projects.write_entry(own, source=source.as_posix())
 
 
 # ---- model index work folded into finish
@@ -413,12 +433,15 @@ def main(argv=None):
             project, pointer = project_from_pointer({field: getattr(args, field) for field in PROJECT_FIELDS})
             queue["project"] = project
             warnings = []
-            if pointer.get("run_id") != queue["run_id"]:
-                warnings.append(f"swarm/manifests/project.json run_id is {pointer.get('run_id')}, not "
-                                f"{queue['run_id']}; start restores it from the project copy")
             warning = init_project_copy(project, pointer, queue["run_id"])
             if warning:
                 warnings.append(warning)
+            try:
+                state = check_pointer(queue)
+                if state[0] == "register":
+                    queue["registered"] = restore_pointer(*state[1]).as_posix()
+            except ValueError as error:
+                warnings.append(f"not registered: {error}")
             save_json(args.queue, queue)
             result = {"run_id": queue["run_id"], "stages": len(queue["stages"]), "project": project}
             if warnings:
@@ -473,9 +496,8 @@ def main(argv=None):
                         stage["attempts"][-1]["index"] = record
                         result["index"] = record
                 elif args.command == "start":
-                    if pointer[0] == "restore":
-                        backup = restore_pointer(*pointer[1])
-                        result.update(pointer_restored=True, pointer_backup=backup.as_posix() if backup else None)
+                    if pointer[0] == "register":
+                        result.update(pointer_registered=restore_pointer(*pointer[1]).as_posix())
                     else:
                         result["pointer"] = pointer[0]
                 save_json(args.queue, queue)

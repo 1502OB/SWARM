@@ -15,6 +15,9 @@ import argparse
 import re
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "claude" / "hooks"))
+import projects  # noqa: E402
 from model_index import APPS, SWARM, identity, last_invalidation, load_json, lookup_scopes, read_index, scope_key
 
 
@@ -53,16 +56,23 @@ def scout_targets(scout, task, document_id, project):
 def check(task_path, scout_path=None):
     errors, warnings, found = [], [], []
     task = load_json(task_path)
-    try:
-        project = load_json(SWARM / "manifests" / "project.json")
-    except (OSError, ValueError):
-        project = {}
-    prefix = project.get("task_prefix")
+    # 2026-12-11: several projects can be active; the task's project is the registry entry for its prefix
+    # (swarm/manifests/active/<task_prefix>.json, claude/hooks/projects.py), else the legacy project.json.
     task_id = task.get("task_id", "")
-    if prefix and not task_id.startswith(prefix + "-"):
-        errors.append(f"task_id '{task_id}' must start with '{prefix}-' for the active project")
-    elif not prefix:
-        warnings.append("active project has no task_prefix; set it at Step 0")
+    project = projects.for_task_id(task_id) or {}
+    if not project:
+        try:
+            legacy = load_json(SWARM / "manifests" / "project.json")
+        except (OSError, ValueError):
+            legacy = {}
+        prefix = legacy.get("task_prefix")
+        if prefix and not task_id.startswith(prefix + "-"):
+            errors.append(f"task_id '{task_id}' has no active project: register its project "
+                          f"(tools/project_pointer.py register) or use the active prefix '{prefix}-'")
+        elif not prefix:
+            warnings.append("active project has no task_prefix; register it at Step 0")
+        else:
+            project = legacy
 
     app = task.get("app")
     if app not in APPS:

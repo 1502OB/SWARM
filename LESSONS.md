@@ -868,3 +868,14 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
   scripting-lessons (R36, R158), MARKUP_SWARM_PROMPT 26 i-k.
 - Open: O78 2026 add-in on its own port 8081 (Jeremy's OK); O74/O76/O77/R194 from 12-09.
 - Files: build/lessons_2026-12-10.py, tools/bookmark_multi.py.
+
+## 2026-12-11: concurrent projects (Paseo B17/B14 Revit run blocked by the Kiley Ranch KRD AutoCAD run)
+- O80 One shared swarm/manifests/project.json made two live projects knock each other out: KRD (AutoCAD) overwrote it
+  and project_app_guard blocked Paseo's revit-scout ("this project uses ['autocad']"); run_queue start would have
+  restored ours and blocked KRD in turn. Now: each run registers swarm/manifests/active/<task_prefix>.json
+  (tools/project_pointer.py register|touch|release|list|which; claude/hooks/projects.py), the app guard allows an app
+  while ANY active project lists it, check_task finds the project by task-id prefix, run_queue init/start register
+  and refresh only their own entry (never write project.json), bridge_timing logs a call under every active run on
+  that app ("shared_with"). Agents read their entry, never the shared file. Entries expire after 24 h. -> agent
+  (gen_agents COMMON/POINTER, acad-ops, revision-planner, response-writer, comment-tracker), MARKUP_SWARM_PROMPT
+  Step 0 + section 6, hooks + tests (test_guards 150, tools/tests 85).

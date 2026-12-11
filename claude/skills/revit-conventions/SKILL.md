@@ -135,7 +135,7 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
 - Never run a write without a snapshot for the current run id.
 - A revision cloud task is not complete until the revision is in the sheet's revision schedule and the cloud is tagged.
 - Before the first Revit call of a run, confirm the bridge is on the intended document (Document.Title + Revit
-  version vs project.json); on a mismatch run revit_instance status/list (the patched server already skips a port file
+  version vs the project copy / registry entry manifests/active/<task_prefix>.json); on a mismatch run revit_instance status/list (the patched server already skips a port file
   whose port does not answer) and check every Addins/<year>/revit_mcp_plugin/mcp-port.txt (LESSONS O37).
 - Writers send scripts by path: send_code_to_revit codeFile + expectSha256 + expectMarker from
   `revit_cs_check.py --emit-file`, never retyped code (LESSONS R70/R72).

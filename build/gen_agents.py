@@ -17,7 +17,9 @@ HOME = fwd(SWARM_DIR.parent)  # project.json project_folder is relative to this 
 CLAUDE_DIR = fwd(CLAUDE)
 SKILLS_DIR = f"{CLAUDE_DIR}/skills"
 ACAD_MCP_DIR = fwd(AUTOCAD_MCP)
-POINTER = f"{SWARM}/manifests/project.json"  # active-project pointer (hooks read it)
+# 2026-12-11: several projects run at once; each has a registry entry (claude/hooks/projects.py,
+# tools/project_pointer.py). The shared swarm/manifests/project.json is legacy only.
+POINTER = f"{SWARM}/manifests/active/<task_prefix>.json"  # this run's project registry entry (hooks read it)
 # 2026-11-06 (item 12): each project keeps its own manifests; <PROJECT> is explained in COMMON
 MAN = "<PROJECT>/manifests"
 SCRIPTS = f"{SWARM}/scripts"
@@ -90,7 +92,7 @@ def hooks(*entries):
     return "\n".join(lines) + "\n"
 
 
-# project_app_guard.py: blocks calls to an app that manifests/project.json does not list. Every model agent gets it.
+# project_app_guard.py: blocks calls to an app that no active project (manifests/active/*.json) lists. Every model agent gets it.
 PROJECT_GUARD = ("mcp__revit-mcp__.*|mcp__autocad-mcp__.*", "project_app_guard.py")
 ACAD_GUARD = ("mcp__autocad-mcp__.*", "acad_readonly_guard.py")
 REVIT_READ_HOOK = hooks(PROJECT_GUARD)
@@ -159,14 +161,18 @@ REVIT_SCOUT_HOOK = hooks(PROJECT_GUARD, REVIT_CODE_READ)
 
 COMMON = f"""Paths: <PROJECT> = {HOME}/{{project_folder}} from {POINTER} (e.g. {SWARM}/22-022 Carmel PCH
 Apartments (Long Beach, CA)); the orchestrator also names it in your prompt. Manifests live in {MAN}/ (per project since
-2026-11-06; never write task files to swarm/manifests/ except project.json), scripts in {SCRIPTS}/, writer locks in
+2026-11-06; never write task files to swarm/manifests/), scripts in {SCRIPTS}/, writer locks in
 {LOCKS}/.
+Several projects can run at once (2026-12-11): your project is the registry entry {POINTER}, where <task_prefix>
+is your task id before the first "-" (B17-GAS-T1 -> B17); the orchestrator also names it. Never read or report
+swarm/manifests/project.json: another session may own it. Only the orchestrator writes registry entries
+(python {SWARM}/tools/project_pointer.py; `which <task-id>` prints yours).
 Project: {POINTER} lists the apps this project uses and the expected document per app. Only call apps it
 lists (a guard hook blocks the others). Check the open document name on your first call to each app; if it is not
 the expected one, stop and report "wrong document open: <name>". If your prompt names the expected document (e.g.
-"document.Title must contain Pad11-P"), that overrides project.json: check the title and do not report the
-project.json mismatch as a problem.
-Files: Read only the files your procedure names (locks, skills, project.json) and the input files the orchestrator
+"document.Title must contain Pad11-P"), that overrides the registry entry: check the title and do not report the
+registry mismatch as a problem.
+Files: Read only the files your procedure names (locks, skills, your registry entry) and the input files the orchestrator
 lists in your prompt. If an input has a <name>.digest.md next to it, read the digest first and open the full file
 only for the specific values you still need (search it; do not read big manifests or raw dumps end to end). Do not probe for optional files that were not listed; if a file you need was not given, say so.
 MCP tool schemas may be deferred: load every schema you need in ONE ToolSearch call before your first MCP call,
@@ -1348,7 +1354,8 @@ Rules (Jeremy, 2026-11-03):
 - Never open or launch AutoCAD through computer-use (it starts a second, empty AutoCAD). If even a trivial call times
   out, AutoCAD is blocked (dialog or prompt): stop and report it; never loop. After an AutoCAD restart the bridge
   may need system init.
-- If project.json describes another project, stop and report it (the orchestrator updates it at project start).
+- If your registry entry ({POINTER}) is missing or describes another project, stop and report it (the orchestrator
+  registers it at project start).
 - A file on L: open in Bluebeam Revu (or another user) is locked ("Device or resource busy" / save failure):
   report it; never close or kill another program.
 - Log each operation (instruction, calls, returned strings, DBMOD before/after) to {MAN}/<task-id>.attemptN.ops.json

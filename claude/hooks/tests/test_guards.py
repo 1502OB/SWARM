@@ -321,6 +321,38 @@ run("orchestrator_guard.py", [], SC, {"codeFile": fwd(cf_ok), "transactionMode":
 shutil.rmtree(CF, ignore_errors=True)
 outside.unlink(missing_ok=True)
 
+# ---- project_app_guard: active-project registry, several projects at once (2026-12-11) ----
+import time  # noqa: E402
+
+PM = TMP / "pm"
+(PM / "active").mkdir(parents=True)
+PENV = dict(ENV, SWARM_MANIFESTS_DIR=str(PM))
+PG = "project_app_guard.py"
+
+
+def pjson(path, data):
+    Path(path).write_text(json.dumps(data), encoding="utf-8")
+
+
+run(PG, [], R + "get_project_info", {}, ALLOW, "no registry and no project.json: allow (old runs)", env=PENV)
+pjson(PM / "project.json", {"project_number": "26034", "task_prefix": "KRD", "apps": ["autocad"], "run_id": "x"})
+run(PG, [], R + "get_project_info", {}, BLOCK, "legacy project.json autocad only: revit blocked", env=PENV)
+run(PG, [], A + "system", {}, ALLOW, "legacy project.json autocad only: autocad allowed", env=PENV)
+pjson(PM / "active" / "B17.json", {"project_number": "24-024", "task_prefix": "B17", "apps": ["revit"],
+                                   "run_id": "20261210-B17", "expires_at": time.time() + 3600})
+run(PG, [], R + "get_project_info", {}, ALLOW, "registry: revit project active next to an autocad one", env=PENV)
+run(PG, [], A + "system", {}, ALLOW, "registry: autocad still allowed for the other project", env=PENV)
+pjson(PM / "active" / "B17.json", {"project_number": "24-024", "task_prefix": "B17", "apps": ["revit"],
+                                   "run_id": "20261210-B17", "expires_at": time.time() - 60})
+run(PG, [], R + "get_project_info", {}, BLOCK, "registry: expired entry no longer counts", env=PENV)
+(PM / "project.json").unlink()
+pjson(PM / "active" / "B17.json", {"project_number": "24-024", "task_prefix": "B17", "apps": ["revit"],
+                                   "run_id": "20261210-B17", "expires_at": time.time() + 3600})
+run(PG, [], A + "system", {}, BLOCK, "registry only revit: autocad blocked", env=PENV)
+(PM / "project.json").write_text("{not json", encoding="utf-8")
+run(PG, [], R + "get_project_info", {}, BLOCK, "invalid legacy project.json blocks", env=PENV)
+shutil.rmtree(PM, ignore_errors=True)
+
 failed = [r for r in results if not r[0]]
 for ok, guard, name, code, err in results:
     print(f"{'PASS' if ok else 'FAIL'}  {guard:30} {name}" + ("" if ok else f"  (exit {code}: {err})"))

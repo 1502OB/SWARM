@@ -19,7 +19,7 @@ publish you never republish to update it: you `ArtifactData set` the status docu
 3. Write `<project>/out/<run-id>_tracker_status.json` (schema below) and send it:
    `ArtifactData action:"set" url:<artifact> collection:"status" doc_id:"now" file_path:<json>` (no if_version the
    first time). Keep the returned `version`.
-4. Record the URL in the project STATUS.md and in manifests/project.json (`tracker_url`). Give Jeremy the link.
+4. Record the URL in the project STATUS.md and in the project copy <project_folder>/manifests/project.json (`tracker_url`; re-run tools/project_pointer.py register). Give Jeremy the link.
 
 ## Update while work proceeds
 
