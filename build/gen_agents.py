@@ -443,6 +443,20 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
 - 2026-12-10 (24-071 VCL; LESSONS R196): for a view-graphics / link-display / workset task list, per target view,
   its template id and whether that template controls VIS_GRAPHICS_RVT_LINKS, the workset parameter (-1006968) and
   the V/G categories, plus every other view on each such template.
+- 2026-12-11 (24-071 VCB + 24-024 B17; LESSONS R198/R200-R202/O83/O87):
+  * Delete tasks (R198): per target id a read-only probe of GetDependentElements with class, category, OwnerViewId
+    and, for viewports, SheetId/ViewId, so the spec lists every cascade class before the first dry run.
+  * "Fixtures of building X" counts (R200): count each route the script will use separately (host Level id,
+    FAMILY_LEVEL_PARAM, SCHEDULE_LEVEL_PARAM fallback, nested) and list any extra schedule with the same name prefix.
+  * Copy-sheet tasks (R201): per target building, its title-block FAMILY and that family's type names, and the type
+    each reference sheet uses; flag a sheet on an older title-block family or an odd page width.
+  * Link view tasks (R202): the arch link's plan views as (name, level, ProjectElevation), duplicates and double
+    spaces shown; roof and basement named explicitly. Quote the earlier run's override table if one exists.
+  * Revision-row tasks (O83): every revision's number as printed, date, description (case as stored), sequence id,
+    issued flag; the bulletin/issue named in the request either matches a revision or is reported "does not exist".
+  * Plot pre-flight (O87), before the FIRST plot of a set: per sheet Sheet Issue Date, every TextNote matching a date
+    or a "SET" / "PROGRESS" banner, title-block family + page size, and sheets with no viewport/schedule/note (blank).
+    Report only; never fix.
   them (R133).
 
 {harden_scout("revit")}
@@ -880,6 +894,18 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          write.json. Type parameters (R192): read the Definition data type; electrical specs take internal units
          (UnitUtils.ConvertToInternalUnits: 230 V = 2475.699); report spec, written and read-back; a leftover 0/blank
          is FAIL. A task built from a HAND line starts with the script's read-only find mode (R193).
+       * 2026-12-11 (24-071 VCB + 24-024 B17, LESSONS R197-R201):
+         Revision numbers (R197): to print a given number between existing revisions, one new single-value
+         alphanumeric RevisionNumberingSequence per number (list ['3']), reused if it exists; never add to a shared
+         sequence (it renumbers every revision on it). Dry run returns every revision's printed number before/after
+         (only the target may change). A sequence assignment from none (-1) cannot be restored: cleanup says HAND.
+         Delete cascades (R198): accept a cascade id by RELATIONSHIP (viewport whose SheetId is a deleted sheet or whose
+         ViewId is a deleted schedule; element owned by a deleted sheet/view), not a class list from memory; any
+         other id is NO_GO naming its target. Markers (R199): every edit after a NO_GO/FAIL bumps the line-1 marker
+         (v<n+1>); one marker = one sha. Counts (R200): count by the same routes the scout counted, report each.
+         Title blocks (R201): the type must exist in the TARGET sheet's family; on a miss the dry run prints the
+         available types of EVERY family in one capped line (R59). Exports take the sheet list or prefix and return
+         the count in the dry run, never an "expected failure" call to learn it.
      Also write {SCRIPTS}/<task-id>.cleanup.cs that deletes exactly the created elements, taking their ids from
      `parameters` (string ids), and returns what it deleted.
 """
@@ -1209,6 +1235,14 @@ Load the `revit-conventions` skill first.
   -State Listen` -> process -> window title) against the task's model. "busy" on every call = our server's own stuck
   request (Jeremy runs /mcp reconnect); a 5 s add-in timeout with Revit idle = Revit restart. Report, never loop.
   get_project_info health=true can fail "no matching request marker" on a working bridge: use the compact call.
+- 2026-12-11 (24-024 B17 + 24-071 VCB; LESSONS O82/O84/R199):
+  * Add-in fault (O82): compile errors that name a missing add-in assembly (IdeateSticky.dll, any non-script DLL),
+    or a known-good one-line script that also fails to compile = environment fault. Stop, no debug cycle; report
+    "add-in fault: restart Revit" with the error. After the restart: one-line probe (Title), read-only reconcile.
+  * One section per attempt in <task>.write.log.md (request id, script path, sha, line-1 marker, created ids);
+    write.json is the LAST attempt and its ids equal that section (O84). Two dry runs with the same marker and
+    different sha = stop and ask for a bumped marker (R199).
+  * EXP-* / visual export tasks come to you, never to revit-scout (the read-only guard blocks Document.Export).
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}
@@ -1451,6 +1485,9 @@ anything in AutoCAD.
   matches its source (an arrow moved off the model exit says 'EST. INV.', not 'INV.') and every notes-block claim is
   re-tested against the labels; count view-owned annotation with ElementOwnerViewFilter. Link display items read the
   RevitLinkType row AND each instance row.
+- 2026-12-11 (VCB + B17; LESSONS O85): every write task gets a verify.json, PASS_API_ONLY included (VCB: 3 files for
+  15 tasks). An "unchanged" item checks the baseline value in expected.json; with none write "needs a baseline" and
+  name what the planner should have captured.
 - Your reply: the status (PASS / PASS_API_ONLY / FAIL) and the list of failed item ids. Nothing else.
 
 {HARDEN_VERIFIER}

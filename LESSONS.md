@@ -879,3 +879,57 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
   that app ("shared_with"). Agents read their entry, never the shared file. Entries expire after 24 h. -> agent
   (gen_agents COMMON/POINTER, acad-ops, revision-planner, response-writer, comment-tracker), MARKUP_SWARM_PROMPT
   Step 0 + section 6, hooks + tests (test_guards 150, tools/tests 85).
+
+## 24-071 Bahia/Seas/Lobby DD sets + Reef Tower plots, run 20261210-VCB (retro/20261210-VCB.md)
+- R198 A delete task accepts cascade ids by RELATIONSHIP (viewport whose SheetId is a deleted sheet / ViewId a deleted
+  schedule, element owned by a deleted sheet or view); the scout probes GetDependentElements per target first. Extends
+  R164. (GEN-T5: 4 dry runs, 'Blank' viewports owner -1 found in round 3)
+- R199 Every edit after a NO_GO/FAIL bumps the line-1 marker (one marker = one sha) and writes debug.c<n>.json;
+  script-checker flags a same-marker/new-sha script; 3 NO_GO rounds -> R100 or Jeremy. Extends R117/R57/R70.
+  (GEN-T5: four scripts as "v1", no debug file)
+- R200 Expected counts "of building X" are counted by every route the script uses (FAMILY_LEVEL_PARAM, host level,
+  SCHEDULE_LEVEL_PARAM fallback), split in expected.json; an out-of-range count with the same logic is a spec
+  question, not a re-run. (GEN-T2: 145 = 82 + 63 vs expected 80-90)
+- R201 Copy-sheet specs name a title-block type that exists in the TARGET sheet's family (each building has its own
+  family); the dry run prints all families' types on a miss. Extends R91. (GEN-T1 D1 failed=24)
+- R202 Link view tasks: the scout lists the arch link's plan views by (name, level, ProjectElevation); roof/basement
+  named; a repeated operation reuses the earlier run's override table. Was VCL retro P4 (not rolled in). (VG-T1 roof
+  candidates=0 again)
+- O87 Plot pre-flight before the FIRST plot of a set: read-only per-sheet table (issue date, date/banner TextNotes,
+  title-block family + page size, blank sheets) to Jeremy before filing; export scripts return the count in the dry
+  run (no "expected failure" call). Extends J11/Q25/O74. (Reef Tower plotted 3x)
+- O88 Replot after Jeremy's hand edits: reconcile read-only, SYNC A, plot, page diff vs the previous PDF naming the
+  changed pages; old plots to _prev<n>. Extends O40/O16. (PDF-T1 x3, edits unsynced at plot time)
+- O85 (shared with B17) verify.json for every write task, visual.json for every VIS/PDF task and plotted set, before
+  the following SYNC; "unchanged" items carry scout baselines. Extends O79/R166/R85. (VCB: 3 files for 15 tasks)
+- Open: export-visual-sheet.cs taking a sheet list (P9: 12 bridge calls for 6 sheets) after a 3-sheet test for
+  stale replies (Jeremy).
+
+## 24-024 Paseo Bulletin 14 / WA18 Bldg C West gas, run 20261210-B17 (retro/20261210-B17.md)
+- O81 Check the requested issue (bulletin/WA/revision) against the model's revision list and the other disciplines'
+  Transout before naming the run, ids or files; no match = one question to Jeremy. (Run named Bulletin 17; scouts
+  said "does not exist"; real issue Bulletin 14 / WA18)
+- O82 Compile errors naming a missing add-in DLL (IdeateSticky.dll after an Ideate update) or a known-good one-liner
+  failing = environment fault: stop, no debug cycle, Revit restart, probe, reconcile. Extends O78. (12-11 16:20)
+- O83 Matching another discipline's revision rows: row table from their PDF vs ours, differences (incl. their
+  probable errors) to Jeremy before the script; evidence is a crop of OUR printed rows; later text edits are logged
+  tasks. Extends J1/R53/Q30. (REV-T4 'Bulletin 14' silently back to upper case)
+- R197 A specific revision number between existing ones = one single-value alphanumeric numbering sequence per number;
+  never add to a shared sequence; an assignment from none (-1) cannot be restored (HAND). Extends R66/R173/R176.
+  (REV-T6: B3, CS4)
+- O84 A renamed/re-issued task re-keys script file, line-1 marker, cleanup, precheck; write.log has one section per
+  attempt; write.json = last attempt. Extends O54/O66/R53/R70. (B17-T1 -> B17-GAS-T1 log/write.json disagree)
+- O86 Narratives/letters are built last from verified manifests; a rebuild keeps the old file in backup and marks
+  the old-name file superseded. Extends O45/P7. (narrative rebuilt after 8" W.C. and the bulletin rename)
+- Recurrences (no new rule): O39/R65 export sent to the scout; R117 unlogged version bumps; O26/O66/O70/O77 hand-typed
+  task.json (B17-T1 invalid_manifest).
+- Open: tools/make_task.py (schema-valid task.json + expected.json skeleton; would close O77).
+
+## 2026-12-11 roll-in: VCB + B17 retros (Jeremy: "roll in agent changes and push to git")
+- Rolled into: revit-scout (R198/R200-R202/O83/O87), scripter-revit (R197-R201), revit-writer (O82/O84/R199, exports),
+  verifier (O85), script-checker (R199/O84/O85), script-debugger (O82/R199/R198/R200), visual-verifier
+  (O83/O85/O87/O88), revision-planner (O81/O83/O85/O86/R197/R200/R202), revit-conventions SKILL.md + scripting-lessons,
+  MARKUP_SWARM_PROMPT Step 0 (O81/O84) and 27 a-h.
+- Open: make_task.py (O77), export-visual-sheet.cs sheet list (Jeremy's test), O74 pdf_set_check.py, O76, O78 port 8081,
+  R194; KRD (26034, paused) has no retro yet.
+- Files: build/lessons_2026-12-11.py; backup build/backup_2026-12-11/.

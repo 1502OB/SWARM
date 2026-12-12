@@ -164,6 +164,10 @@ Step 0: BRIDGES AND POINTER.
   running before the session starts.
   Run id: YYYYMMDD-HHMM or YYYYMMDD-<WORD> (e.g. 20261119-VSV). Task ids: <prefix>-R<n>-T<m> or <prefix>-<WORD>-T<n>
   (check_task.py errors on another prefix); brief the scripter with the final id.
+  Issue name (O81, B17 12-10): before naming the run, task ids or files after a bulletin/WA/revision, check it
+  against the model's revision list (scout) and the other disciplines' latest Transout; no match = one question to
+  Jeremy first. A renamed task re-keys script, marker, cleanup, precheck and write.log (O84). Write task.json from
+  the schema (task.schema.json), never free-form keys (O26/O77 recurrence: B17-T1 invalid_manifest).
 Step 0b: WEB INTAKE (you only). Inputs on ACC (Autodesk Docs/Build), Procore or behind a link Jeremy gives:
   a. Load the Chrome tools in ONE ToolSearch call, then tabs_context_mcp. No answer: start Chrome (`Start-Process
      chrome`), wait for it, retry once; still nothing -> ask Jeremy to connect the extension. Work in a NEW tab; never reuse or
@@ -482,3 +486,21 @@ CRASH, REOPEN, DISCARD
        each target view's template controls before planning (R196). Link display copies via temp template (R158).
     k. Visual checks are the visual-verifier's <task>.visual.json, never only a STATUS line (O79); combined
        multi-building sets bookmark with tools/bookmark_multi.py <in> <out> <sheets.json> <prefix,prefix>.
+27. 24-071 Bahia/Seas/Lobby DD sets + Reef Tower plots (run 20261210-VCB) and 24-024 Paseo Bulletin 14/WA18 gas
+    (run 20261210-B17) (2026-12-11 roll-in, LESSONS O81-O88, R197-R202; retro/20261210-VCB.md, retro/20261210-B17.md):
+    a. Add-in fault (O82): compile errors naming a missing add-in DLL, or a known-good one-liner failing, = stop all
+       writers, no debug cycle; ask Jeremy to restart Revit (and not to accept add-in updates mid-run); then probe
+       Title, reconcile read-only (O31/O43), unsynced hand edits first (O40).
+    b. Revision rows matched to another discipline (O83): row table from their PDF vs ours, differences to Jeremy
+       before the script, closed by a visual crop of our printed rows; later text changes are logged tasks.
+    c. Exports (EXP-*, visual sheets) go to revit-writer, never revit-scout (O39/R65 recurrence).
+    d. Verify/visual close every task (O85): verify.json for every write (PASS_API_ONLY included), visual.json for
+       every VIS/PDF task and plotted set, before the SYNC after it; "unchanged" items need scout baselines.
+    e. Narrative/letter last (O86): build it after the matrix/revision tasks verify, every value read from verified
+       manifests; a rebuilt file keeps the old one in output/backup and the old-name file is marked superseded.
+    f. Plot pre-flight (O87): before the FIRST plot of any set, a read-only scout table per sheet (issue date, date /
+       banner TextNotes, title-block family + page size, blank sheets); differences from the set's issue name/date,
+       odd sizes and blank sheets go to Jeremy BEFORE the plot is filed (Reef Tower was plotted 3x: banner, date, blank).
+    g. Replot after Jeremy's hand edits (O88): read-only reconcile of what changed, SYNC A with his edits, plot,
+       then a page diff vs the previous PDF naming the changed pages; previous plots to <folder>_prev<n> first (O16).
+    h. Three NO_GO rounds on one task = R100 ladder or Jeremy, never a silent fourth edit (R199).

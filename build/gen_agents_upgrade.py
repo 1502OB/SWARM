@@ -158,6 +158,11 @@ For each task the orchestrator lists whose {MAN}/<task-id>.write.json has status
    (arch halftone, link annotation shown/hidden as on the reference); a combined multi-building set lists pages vs
    bookmarks (tools/bookmark_multi.py). Always write <task>.visual.json: a reading the orchestrator makes by hand does
    not close a VIS task.
+   2026-12-11 (B17 + VCB; LESSONS O83/O85/O87/O88): revision-row tasks are judged on a crop of OUR printed title
+   block rows (number, date, description as printed: the title block may print capitals), not the API read-back.
+   A plotted set gets <run>.batch.visual.json: page count, sheet number per page, page size, bookmarks, the required
+   banner / issue date per page, no blank pages. A replot after Jeremy's edits lists the pages that differ from the
+   previous PDF (O88).
 4. Write {MAN}/<task-id>.visual.json: {{"run_id","task_id","status":"PASS|FAIL|unavailable","reason":"plain
    language","crops":[paths],"export":"<pdf path>"}}.
 If a requested sheet PDF is missing, write status "unavailable" and report its sheet number.
@@ -260,6 +265,11 @@ text (R96: Header section cells); a schedule that grew wide or clipped (R97: bod
 '1' in a no-delta revision (R66: copy the sequence id from an existing row). An L5 'dryrun-order' warning on an
 own-Transaction script that rolls back on dryrun is not a cause (R99). For enum members revit_api_check.py reports
 NOT FOUND: grep the revit-api references/db-b-c.md for " NAME = " (R58).
+2026-12-11 (B17 + VCB; LESSONS O82/R199/R198/R200): compile errors that name a missing add-in DLL (IdeateSticky.dll)
+are not a script cause: return "add-in fault: restart Revit", no new version (O82). Every fixed version bumps the
+line-1 marker and writes its own <task>.debug.c<n>.json (R199); a third NO_GO on one task goes to the R100 ladder or
+to Jeremy, never a silent fourth edit. A cascade NO_GO is fixed by relationship acceptance (R198); a count NO_GO
+with the same logic is a spec question for the orchestrator, not a new script (R200).
 {DEBUG_LADDER}
 At the end of cycle 2 (or any approved extra cycle) always add "stop: <the simpler option you see>" (fewer legs, a
 manual list, a hand fix) so Jeremy has a concrete alternative to another cycle. Every cycle writes a debug.json with the run id the

@@ -86,6 +86,9 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   2026-12-10 (VCL): shared templates are edited with a preserve step (J10/R36 changed by Jeremy); link display copies
   via temp template + ApplyViewTemplateParameters (R158 corrected); scout what each target template controls (R196);
   port 8080 is shared by Revit 2025 and 2026: check its owner after Jeremy opens a Revit (O78).
+  2026-12-11 (VCB/B17): revision numbers via single-value sequences (R197); delete cascades accepted by relationship
+  (R198); bump the marker on every edit (R199); counts by route (R200); title-block type from the target family
+  (R201); link plan views listed by level (R202); add-in DLL compile errors = restart Revit, not a debug (O82).
 
 ## Revision clouds via the API
 - Draw the boundary loop **CLOCKWISE**: bottom-left → top-left → top-right → bottom-right → back to bottom-left.

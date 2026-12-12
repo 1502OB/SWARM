@@ -574,3 +574,20 @@ Exhibit / annotation checklist additions (RLV, POC):
 - Type parameter specs (R192, T5/T6/T9): 230 V = 2475.699 internal; Number/Integer plain; read back; 0 left = FAIL.
 - HAND-line follow-ups start with find (R193, T7 was a NO_OP: T4 had already recreated the transitions).
 - Recreated fittings by role (R195, T4).
+
+## Bahia/Seas/Lobby DD sets VCB + Paseo B17 (2026-12-11 roll-in; swarm/LESSONS.md R197-R202, O82; retro/20261210-VCB.md, retro/20261210-B17.md)
+- Revision numbers (R197, B17-REV-T6): print '3' and '4' between existing rows with two single-value alphanumeric
+  sequences 'B3' ['3'] and 'CS4' ['4']; the shared 'RFI044' sequence (5/10/12/14) was not touched. Dry run lists
+  every printed number before/after. Assigning a sequence to a revision that had none (-1) cannot be undone: HAND.
+- Delete cascades (R198, VCB-GEN-T5, 4 dry runs): 'Blank' viewports with owner -1 on deleted schedules and
+  sheet-internal viewports were found one round at a time; accept by relationship (viewport SheetId/ViewId in the
+  deleted set, OwnerViewId in the deleted set) and probe GetDependentElements at the scout.
+- Markers (R199): GEN-T5 sent four different scripts as "// VCB-GEN-T5 v1"; one marker per sha.
+- Counts by route (R200, VCB-GEN-T2): Bahia fixtures 145 = 82 by FAMILY_LEVEL_PARAM + 63 hosted matched by
+  SCHEDULE_LEVEL_PARAM; the expected 80-90 counted one route.
+- Title-block type (R201, VCB-GEN-T1): 'VERTICAL Standard Finish Floor - NO NOTES' missing in 'RDC Title Block Arch
+  E1_BAHIA & LOBBY' (each building has its own TB family); 'GENERAL Blank' exists.
+- Link plan views (R202, VCB-VG-T1): roof/basement have no level-name match: name them ('PROPOSED FLOOR PLAN - BAHIA
+  & COAST ROOF PLAN', 'COAST - BASEMENT LEVEL FLOOR PLAN'); reuse the earlier run's override table.
+- Add-in fault (O82, B17 12-11): an Ideate update removed IdeateSticky.dll and every send_code compile failed until
+  Revit restarted; not a script cause.

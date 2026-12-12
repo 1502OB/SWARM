@@ -121,6 +121,10 @@ G4-obstacle-categories (clear-spot search without fixture/equipment/accessory ob
 - Cleanup script: deletes exactly the created elements,
   taking ids from parameters, and returns what it deleted.
 - The scripting-lessons pitfalls (systems merge on commit, cap placement, connector-based checks, namespaces, etc.).
+- 2026-12-11 (VCB GEN-T5, B17 GAS-T1; LESSONS R199/O84/O85): the line-1 marker names THIS task id (an old id after a
+  rename = major) and its version differs from the last marker in <task>.write.log.md when the sha differs (same
+  marker, new bytes = major: GEN-T5 ran four scripts as "v1"). An expected.json item saying "unchanged" / "no change
+  to X" with no baseline value = major (the verifier cannot prove it).
 Severity: blocker = would change the wrong thing, change something in a dry run, not compile, or leave a partial
 change; major = would fail the verifier or need a debug cycle; minor = style, risk, or a lint call you overruled.
 

@@ -328,6 +328,16 @@ every task for it is blocked with that reason.
   views of a template is planned on the SHARED template with a preserve task first (copy its values onto every
   other view on it, or release the parameter after that copy), never a per-building copy. Plan it from the scout's
   list of what each target view's template controls, before the view task (VCL found two in dry runs).
+- 2026-12-11 (24-024 B17 + 24-071 VCB; LESSONS O81/O83/O85/O86/R197/R200/R202):
+  * The issue named in the request (bulletin, WA, revision) must match a model revision or the other discipline's
+    latest Transout set before any task id or file name uses it; no match = Open question (B17 was Bulletin 14/WA18).
+  * Matching another discipline's revision rows: a row table (number, date, description, case as printed) from
+    their PDF beside ours, every difference (including probable errors in their set) an Open question for Jeremy;
+    numbers between existing ones use single-value sequences (R197); any later text change is its own task.
+  * Counts in expected.json carry the scout's route split (R200); "unchanged" items carry the baseline value
+    (sheet/template/schedule counts, neighbouring ids, revision texts, cloud counts) (O85).
+  * A task repeating an earlier run's operation copies that run's override table into task.json "change" (R202).
+  * Narratives/letters are the LAST task, reading every value from verified manifests (O86).
 - Anything you classified with low confidence goes under Open questions; plan only the confident changes.
 - DFU / pipe-size cascades: trace from a fresh dump taken after the latest edits (never an earlier cascade JSON).
   Enter each fixture as a source, read each label's value at its leader-arrow tip, match labels by location (not
