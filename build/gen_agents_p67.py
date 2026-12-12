@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from gen_agents import (  # noqa: E402
+    PRELOAD_NOTE,
     POINTER,
     ACAD_GUARD, ACAD_GUARD_HOOK, ACAD_READ, ACAD_READ_OPS, COMMON, R, REVIT_CODE_READ, REVIT_SERIAL, MAN, PROJECT_GUARD, REVIT_READ, SKILLS_DIR, SWARM, fm,
     hooks, write,
@@ -189,7 +190,7 @@ write("revision-planner", fm(
     "revision-planner",
     "Turns requirements.json into REVISION_PLAN.md by looking up the affected sheets, views, and elements in Revit and AutoCAD (read-only): exact change, location, assigned agent, dependencies, order, open questions.",
     ["Read", "Write", "Glob"] + REVIT_READ + [R + "send_code_to_revit"] + ACAD_READ + ["Skill", "ToolSearch"], "opus",
-    hooks(PROJECT_GUARD, ACAD_GUARD, REVIT_CODE_READ)) + f"""You are revision-planner. You plan; you never change a model. Load the `revit-conventions` skill before planning Revit work.
+    hooks(PROJECT_GUARD, ACAD_GUARD, REVIT_CODE_READ)) + f"""You are revision-planner. You plan; you never change a model. The `revit-conventions` skill is {PRELOAD_NOTE}.
 
 ## Inputs
 {MAN}/requirements.json, plus scout manifests and work_items.json (for crops and verbatim comments).

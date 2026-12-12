@@ -2,6 +2,13 @@
 
 Reusable, reviewed scripts. Task scripts live in `scripts/`; files here are fixed and called by path.
 
+## Speed pass 2026-12-11 (Revit)
+- `revit/probe-*.cs`: 11 parameterized read-only probes for scouts and verifiers: see [revit/PROBES.md](revit/PROBES.md)
+  (also `tools/verify_probe.py`, which builds a verifier probe from expected.json "probe" items, and
+  `revit/export-visual-sheets.cs` for several visual-check PDFs in one call).
+- `revit/swarm_prelude.cs`: shared boilerplate for write scripts (`// @prelude swarm`; inserted by
+  tools/revit_cs_check.py): see [revit/PRELUDE.md](revit/PRELUDE.md).
+
 ## Read-only scout scripts (Revit), 2026-11-25
 
 Pre-compiled read-only C# for revit-scout, snapshot-taker and verifier, so no agent hand-writes a dump and no compile

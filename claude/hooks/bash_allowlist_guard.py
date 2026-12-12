@@ -62,6 +62,8 @@ PROFILES = {
     "qaqc-checker": [script(sw("tools/sheet_tool.py"), r"zoom ")],
     # swarm-upgrade 2026-11-04 (HOOK_PATCH_2026-11-04.md)
     "swarm-validate": [script(sw("validate.py"))],
+    # 2026-12-11 speed pass: the verifier also generates its read-only probe from expected.json (tools/verify_probe.py)
+    "verifier": [script(sw("validate.py")), script(sw("tools/verify_probe.py"))],
     "snapshot-taker": [script(sw("tools/snapshot_backup.py"))],
     "visual-verifier": [script(sw("tools/visual_crop.py"))],
     "script-debugger": [script(sw("tools/lspcheck.py")), script(sw("validate.py")),
@@ -69,7 +71,7 @@ PROFILES = {
     "filer": [script(sw("tools/file_deliverable.py"))],
     # 2026-11-06: scripter checks its own AutoLISP before handing it back (lint + headless dry run on a drawing copy)
     "scripter": [script(sw("tools/lsp_lint.py")), script(sw("tools/lsp_dryrun.py")),
-                 script(sw("validate.py"))] + LSP_CHECKS + [CS_CHECK, REVIT_API_CHECK],
+                 script(sw("validate.py")), script(sw("tools/verify_probe.py"))] + LSP_CHECKS + [CS_CHECK, REVIT_API_CHECK],
     # 2026-11-11: offline gate before any Revit run; revit-writer compiles the exact file right before its dry run
     "script-checker": [CS_CHECK, script(sw("validate.py"))],
     "revit-writer": [script(sw("validate.py")), CS_CHECK],
@@ -111,6 +113,8 @@ def main():
         "markup-locator": f"{SHEET} grid|check|zoom <args>",
         "qaqc-checker": f"{SHEET} zoom <args>",
         "swarm-validate": "python .../swarm/validate.py <schema> <file>",
+        "verifier": "python .../swarm/validate.py <schema> <file>, or python .../swarm/tools/verify_probe.py "
+                    "<expected.json> --out <probe.cs> [--task-id <id>]",
         "snapshot-taker": "python .../swarm/tools/snapshot_backup.py <run-id> <file> [<file> ...]",
         "visual-verifier": "python .../swarm/tools/visual_crop.py <pdf> <page> <x0,y0,x1,y1> <task-id> [--units in]",
         "script-debugger": "python .../swarm/tools/lspcheck.py | lsp_lint.py | lsp_collide.py <file.lsp>, lsp_dryrun.py "
@@ -121,7 +125,8 @@ def main():
         "scripter": "python .../swarm/tools/lsp_lint.py | lsp_collide.py <file.lsp>, python .../swarm/tools/lsp_dryrun.py "
                     "<script.lsp> <drawing.dwg> <TASK> [--run], python .../.claude/skills/autocad-api/scripts/"
                     "acad_api_check.py --lsp <file.lsp> [--with <lib.lsp>], python .../swarm/tools/revit_cs_check.py "
-                    "<script.cs> [--json <out>], or python .../swarm/validate.py <schema> <file>",
+                    "<script.cs> [--json <out>], python .../swarm/tools/verify_probe.py <expected.json> --out <probe.cs>, or "
+                    "python .../swarm/validate.py <schema> <file>",
         "acad-writer": "python .../swarm/validate.py <schema> <file>, python .../swarm/tools/acad_dsd.py <args> "
                        "(several sheets: --sheets-file <list.txt>; quote any path with \"&\"), or "
                        "python .../swarm/tools/merge_ops.py <args>",

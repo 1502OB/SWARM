@@ -190,8 +190,10 @@ def main():
 
 
 # ---- scripter / script-debugger file writes (Jeremy D1, 2026-11-09). `writer_guard.py scripter|script-debugger`
-# on Write|Edit. Edit (a one-paren fix instead of a whole-file rewrite) only on swarm/scripts/*.lsp and the agent's
-# own manifests; Write only into swarm/scripts/ (scripts of any kind, incl. .cs) and the agent's own manifests.
+# on Write|Edit. Edit (a one-paren fix instead of a whole-file rewrite) only on swarm/scripts/*.lsp|*.cs and the
+# agent's own manifests; Write only into swarm/scripts/ (scripts of any kind) and the agent's own manifests.
+# 2026-12-11 speed pass: Edit allowed on .cs too (scripter-revit rewrote ~22 KB files ~5x per task; a changed .cs
+# still fails its precheck byte check, so nothing unreviewed reaches a writer).
 # The hook payload carries no task id, so "own manifests" = the manifest kinds that agent produces, in a project's
 # manifests folder (swarm/<project>/manifests or the legacy swarm/manifests), named <task-id>.<kind>.json.
 OWN_MANIFESTS = {
@@ -221,9 +223,9 @@ def script_file_problem(agent, tool, path):
         return (f"{agent} may {tool} only its own manifests (<project>/manifests/<task-id>.precheck.json); it never "
                 "changes a script: report the fix in precheck.json for the scripter")
     if tool == "Edit":
-        if re.match(rf"^{re.escape(root)}/scripts/{TASK_FILE}\.lsp$", target):
+        if re.match(rf"^{re.escape(root)}/scripts/{TASK_FILE}\.(?:lsp|cs)$", target):
             return None
-        return (f"{agent} may Edit only {fwd(SWARM)}/scripts/<file>.lsp and its own manifests "
+        return (f"{agent} may Edit only {fwd(SWARM)}/scripts/<file>.lsp|.cs and its own manifests "
                 f"(<task-id>.{{{','.join(OWN_MANIFESTS[agent])}}}.json); write a new file with Write instead")
     if re.match(rf"^{re.escape(root)}/scripts/{TASK_FILE}$", target):
         return None

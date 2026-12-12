@@ -1,0 +1,10 @@
+{"run_id":"20261116-1729","task_id":"PAD-R1-T2","items":[
+{"id":"I1","check":"Read the PAD document (Title starts with '23-082_NG49-PAD-PLUMBING', found via Application.Documents, NOT the active doc): ProjectInformation.Name","expected_value":"PAD BUILDING RENOVATION"},
+{"id":"I2","check":"PAD document ProjectInformation.Number (via Application.Documents)","expected_value":"2025-0619"},
+{"id":"I3","check":"PAD document ProjectInformation.Address (via Application.Documents)","expected_value":"225 W 6TH STREET, CORONA, CA 92882"},
+{"id":"I4","check":"PAD document ProjectInformation.ClientName (via Application.Documents)","expected_value":"GONZALEZ NORTHGATE MARKET"},
+{"id":"I5","check":"PAD document ProjectInformation.Status (via Application.Documents)","expected_value":"PLAN CHECK RESPONSE #1"},
+{"id":"I6","check":"In the PAD document (via Application.Documents) GetElement(1920404) (schedule 'PRESSURE LOSS CALC (The Retreat - Perris)') is null, i.e. deleted; script return lists it under deleted or 'already absent'","expected_value":"absent"},
+{"id":"I7","check":"In the PAD document (via Application.Documents) GetElement(1927382) (schedule 'Sticky-PRESSURE LOSS CALC') is null, i.e. deleted; script return lists it under deleted or 'already absent'","expected_value":"absent"},
+{"id":"I8","check":"Script return shows commit Committed, failureTotal=0, no ROLLED_BACK/FAILED, and no cascade ids beyond the two schedules; the active 06235 document was not modified (its ProjectInformation unchanged)","expected_value":{"commit":"Committed","failureTotal":0,"failed":0,"cascade_ids":0}}
+]}

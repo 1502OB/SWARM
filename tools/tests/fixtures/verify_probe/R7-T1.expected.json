@@ -1,0 +1,14 @@
+{"run_id":"20261104-1905","task_id":"R7-T1","items":[
+{"id":"I1","check":"View 18215302 (F-P1.01 Beach): View.GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I2","check":"View 18215641 (F-P1.02 Alley): GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I3","check":"View 18216028: GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I4","check":"View 18216239: GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I5","check":"View 15476126 (F-P1.04 Roof): GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I6","check":"View 22821417 (F-P2.01 Beach): GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I7","check":"View 22821494 (F-P2.02 Alley): GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I8","check":"View 22821504: GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I9","check":"View 22821517: GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I10","check":"View 22821532 (F-P2.04 Roof): GetCategoryHidden(OST_Sprinklers) is true","expected_value":true},
+{"id":"I11","check":"View 18215302: link instance 22841688 still has a Custom link override (GetLinkOverrides LinkVisibilityType), not reset; report its contents","expected_value":"Custom"},
+{"id":"I12","check":"No other category hidden state changed in the 10 views: count of hidden categories per view equals prior count + 1 (compare with the snapshot) and no view template assigned","expected_value":{"added_hidden_categories_per_view":1,"templates_changed":0}}
+]}

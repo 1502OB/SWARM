@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from gen_agents import (  # noqa: E402
     POINTER, CHATGPT_CONSULT, CHATGPT_TOOL, DEBUG_LADDER,
     ACAD_GUARD, ACAD_READ_OPS, COMMON, MAN, PROJECT_GUARD, REVIT_CODE_READ, REVIT_SERIAL,
-    SCRIPTS, SKILLS_DIR, SNAP, SWARM, VALIDATE, fm, hooks, write,
+    SCRIPTS, SKILLS_DIR, SNAP, SWARM, VALIDATE, fm, hooks, write, PRELOAD_NOTE,
 )
 
 TOOLS_JSON = json.loads(Path(SWARM, "tools.json").read_text(encoding="utf-8"))
@@ -40,8 +40,8 @@ pre-compiled library script (2026-11-25), called as
    send_code_to_revit with codeFile "{SWARM}/library/revit/<name>.cs", expectMarker "// swarm-lib <name> v1",
    transactionMode "none", parameters ["tag=<run-id> <step>", "title=<expected title>", ...]; line 1 of the reply is
    "<tag> <MARKER> done= skipped= failed=", line 2 one JSON page (schema in the file header; {SWARM}/library/README.md).
-A list that does not fit returns truncated:true and next:<offset>: call again with offset=<next>. Load the
-`acad-conventions` skill before any AutoCAD call.
+A list that does not fit returns truncated:true and next:<offset>: call again with offset=<next>. The
+`acad-conventions` skill is {PRELOAD_NOTE}.
 
 The orchestrator gives you the run id (YYYYMMDD-HHMM or YYYYMMDD-<WORD>, e.g. 20261119-VSV; snapshot_backup.py
 accepts both since 2026-11-19, LESSONS O41). A snapshot belongs to ONE session (LESSONS O30): if
@@ -219,6 +219,10 @@ write("script-debugger", fm(
     ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "Skill", "ToolSearch", CHATGPT_TOOL], "sonnet",
     hooks(bash("script-debugger"), ("Write|Edit", "writer_guard.py script-debugger"))) + f"""You are script-debugger. You have NO Revit/AutoCAD MCP tools and never execute anything against Revit or AutoCAD.
 Your one MCP tool is ChatGPT, for the cycle-2 second opinion below.
+Speed (2026-12-11): write the next version <task>.v<n>.cs/.lsp ONCE (copy the previous version with Write), then
+make every fix with Edit hunks; never regenerate a whole script. A script with `// @prelude swarm` uses the shared
+prelude (swarm/library/revit/PRELUDE.md): fix the script, never the prelude; an error reported at "prelude line N"
+goes back to the orchestrator as a toolchain problem.
 
 Load the `revit-conventions` skill for a Revit (.cs) script, or the `acad-conventions` skill for an AutoCAD (.lsp)
 script, before you change it, and read that skill's references/scripting-lessons.md: most past failures are listed

@@ -1,0 +1,59 @@
+{
+ "run_id": "20261208-SRF",
+ "task_id": "SRF-GRP-T1",
+ "items": [
+  {
+   "id": "I1",
+   "check": "The 22 sheets F-P0.00, F-P0.01, F-P0.02, F-P0.03, F-P0.04, F-P0.05, F-P0.06, F-P0.07, F-P0.08, F-P0.09, F-P0.10, F-P0.11, F-P0.12, F-P0.13, F-P1.01, F-P1.02, F-P1.03, F-P1.04, F-P2.01, F-P2.02, F-P2.03, F-P2.04 have 'SHEET Group' = 'F-SURF'",
+   "expected_value": {
+    "count": 22,
+    "value": "F-SURF"
+   }
+  },
+  {
+   "id": "I2",
+   "check": "The 22 D-P sheets (D-P0.00-0.13, D-P1.01-1.04, D-P2.01-2.04) still have 'SHEET Group' blank; no sheet other than the 22 F-P sheets has SHEET Group 'F-SURF'",
+   "expected_value": {
+    "d_blank": 22,
+    "other_f_surf": 0
+   }
+  },
+  {
+   "id": "I3",
+   "check": "SHEET Subcategory: F-P0.00-0.13 = 'A00 GENERAL' (after SRF-GRP-T2); F-P1/P2 and D-P1/P2 = 'P01 FLOOR PLANS'; D-P0.00-0.13 blank. SHEET Sorting Number 8 on all 44 F-/D- sheets",
+   "expected_value": {
+    "f_p0_a00": 14,
+    "p01": 16,
+    "d_p0_blank": 14,
+    "sort8": 44
+   }
+  },
+  {
+   "id": "I4",
+   "check": "Sheet collections unchanged vs scout SRF-S1: OCEAN NORTH 44, OCEAN SOUTH 40, VILLAGE / PARKING 69, DOCUMENTATION 2; sheets total 229",
+   "expected_value": {
+    "ON": 44,
+    "OS": 40,
+    "VP": 69,
+    "DOC": 2,
+    "sheets": 229
+   }
+  },
+  {
+   "id": "I5",
+   "check": "Warnings total unchanged (delta 0) vs pre-write count",
+   "expected_value": {
+    "delta": 0
+   }
+  },
+  {
+   "id": "I6",
+   "check": "Browser folders (RDC Standard = SHEET Group / SHEET Subcategory): all 22 F-P sheets under F-SURF (A00 GENERAL 14, P01 FLOOR PLANS 8); no F-P sheet in a '???' group folder",
+   "expected_value": {
+    "f_surf": 22,
+    "a00": 14,
+    "p01": 8
+   }
+  }
+ ]
+}

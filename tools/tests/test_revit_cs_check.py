@@ -444,6 +444,132 @@ def test_compile_namespace_rules_match_the_bridge():
     assert not out[str(good)]["errors"], out[str(good)]  # Autodesk.Revit.UI is imported by the wrapper
 
 
+# ------------------------------------------------------------------ prelude opt-in (2026-12-11)
+PRE_SCRIPT = ('// T-PRE v1\n// demo: transactionMode "none". parameters: [0] "dryrun"|"write", [1] request id\n// @prelude swarm\n'
+              'try\n{\n'
+              '    string g = SwInit("T-PRE", @"C:\\tmp"); if (g != null) return g;\n'
+              '    g = SwDocGuard("Plumbing"); if (g != null) return g;\n'
+              '    SwStage("plan");\n'
+              '    var p = document.ProjectInformation.LookupParameter("Project Name");\n'
+              '    if (p == null) return SwNoGo("no Project Name parameter");\n'
+              '    string before = p.AsString();\n'
+              '    var r = SwTx("T-PRE set", () => p.Set("x") ? null : "Set false", () => p.AsString() == "x" ? null : "read-back",\n'
+              '        () => p.AsString() == before ? null : "kept");\n'
+              '    if (r.State == "GO") return SwResult("DRYRUN GO T-PRE", 1, 0, 0);\n'
+              '    return SwResult(r.State + " T-PRE: " + r.Why, r.State == "DONE" ? 1 : 0, 0, r.State == "DONE" ? 0 : 1);\n'
+              '}\ncatch (Exception ex) { return SwFailEx(ex); }\nfinally { SwRelease(); }\n')
+
+
+def _prelude_dir(text=None):
+    """A temp copy of the shipped prelude folder (optionally with other prelude text) for patching rc.PRELUDE_DIR."""
+    d = Path(tempfile.mkdtemp(prefix="rcs_pd_"))
+    shipped = rc.SWARM / "library" / "revit" / "swarm_prelude.cs"
+    (d / "swarm_prelude.cs").write_bytes(text.encode("utf-8") if text is not None else shipped.read_bytes())
+    return d
+
+
+def test_prelude_directive_insertion_keeps_marker_line_one():
+    pre = rc.prelude_info(PRE_SCRIPT)
+    assert pre and not pre.get("error") and pre["insert_at"] == 3, pre and pre.get("error")
+    comb = pre["combined"].split("\n")
+    assert comb[0] == "// T-PRE v1" and comb[2] == "// @prelude swarm"
+    assert comb[3].startswith("// ===== swarm prelude") and comb[3 + pre["prelude_lines"]] == "try"
+    assert rc.prelude_info("// x v1\nreturn \"x\";\n") is None
+    late = "\n".join(["// h"] * 15) + "\n// @prelude swarm\nreturn \"x\";\n"  # line 16: not an opt-in
+    assert rc.prelude_info(late) is None
+    assert "unknown prelude" in rc.prelude_info("// x v1\n// @prelude nope\nreturn \"x\";\n")["error"]
+    e, _ = rules("// x v1\n// @prelude nope\nreturn \"x\";\n")
+    assert "P0-prelude" in e
+
+
+def test_no_prelude_script_sha_and_lint_unchanged():
+    d = Path(tempfile.mkdtemp(prefix="rcs_np_"))
+    f = d / "T-1.cs"
+    f.write_bytes((HDR + OK_BODY).replace("\n", "\r\n").encode("utf-8"))
+    sha, code = rc.read_source(f)
+    assert sha == rc.file_sha256(f) and rc.prelude_info(code) is None
+    assert rc.emit_path(f) == d.resolve() / ".emit" / "T-1.cs"
+
+
+def test_prelude_lint_accepts_prelude_pieces():
+    mode, e, w = rc.lint("T-PRE.cs", PRE_SCRIPT)
+    ew = {x["rule"] for x in e} | {x["rule"] for x in w}
+    assert mode == "none" and not e, e
+    assert not ew & {"L3-no-transaction", "L4-dryrun", "L5-dryrun-order", "L5-dryrun-branch", "L6-summary", "L7-doc-guard",
+                     "L16-outer-catch"}, ew
+    e, _ = rules(PRE_SCRIPT.replace('string g = SwInit("T-PRE", @"C:\\tmp"); if (g != null) return g;\n', 'string g = null;\n'))
+    assert "P1-prelude-init" in e
+    e, _ = rules(PRE_SCRIPT.replace('transactionMode "none"', 'transactionMode "auto"'))
+    assert "L2-nested-transaction" in e  # SwTx opens its own Transaction
+    _, w = rules(PRE_SCRIPT.replace("SwTx(", "SwGroup("))
+    assert "L5-dryrun-group" in w
+    # a prelude script still has to return the summary through the prelude or by hand
+    bare = PRE_SCRIPT.replace("return SwResult(", "return (").replace("SwNoGo(", "(").replace("SwFailEx(ex)", '"x" + ex')
+    bare = bare.replace("return g;", 'return "g";')
+    e, _ = rules(bare)
+    assert "L6-summary" in e, e
+    # the shipped prelude itself passes the forbidden-content rules (writer_guard deny list, UI, IO, reflection)
+    assert rc.prelude_content_errors(rc.prelude_info(PRE_SCRIPT)) == []
+
+
+def test_prelude_sha_is_combined_text_and_prelude_change_voids_reuse():
+    import json
+    from unittest.mock import patch
+    d = Path(tempfile.mkdtemp(prefix="rcs_pr_"))
+    pdir = _prelude_dir()
+    with patch.object(rc, "PRELUDE_DIR", pdir):
+        script, cleanup, task, expected, rows = _reuse_setup(d, PRE_SCRIPT.replace("\n", "\r\n").encode("utf-8"))
+        pre = rc.prelude_info(rc.read_source(script)[1])
+        assert rows[0]["sha256"] == rc.hashlib.sha256(pre["combined"].encode("utf-8")).hexdigest() != rc.file_sha256(script)
+        pj = d / "T-1.precheck.json"
+        pj.write_text(json.dumps({"status": "PASS", "run_id": "r", "task_id": "T-1", "toolchain": "tc",
+                                  "bound": rc.bound_for(task, expected), "scripts": rows}), encoding="utf-8")
+        source_before = script.read_bytes()
+        code, out = _reuse(script, pj)
+        assert code == 0, out
+        o = json.loads(out)
+        emitted = Path(o["codeFile"])
+        assert emitted == d.resolve() / ".emit" / "T-1.cs" and emitted.is_file()
+        assert o["sha256"] == rows[0]["sha256"] == rc.file_sha256(emitted)
+        assert o["expectMarker"] == "// T-PRE v1" and o["source"] == str(script.resolve())
+        assert emitted.read_text(encoding="utf-8") == pre["combined"] and script.read_bytes() == source_before
+        # --emit-code prints the combined text
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with patch.object(rc, "toolchain_key", return_value="tc"), contextlib.redirect_stdout(buf):
+            assert rc.main([str(script), "--reuse-precheck", str(pj), "--emit-code"]) == 0
+        assert json.loads(buf.getvalue())["code"] == pre["combined"]
+        # a changed prelude changes the combined sha: the PASS is not reused
+        (pdir / "swarm_prelude.cs").write_bytes((pdir / "swarm_prelude.cs").read_bytes() + b"// changed\n")
+        code, out = _reuse(script, pj)
+        assert code == 3, out
+
+
+def test_prelude_compile_ok_and_line_mapping():
+    if not have_toolchain():
+        return
+    from unittest.mock import patch
+    d = Path(tempfile.mkdtemp(prefix="rcs_pc_"))
+    ok, bad = d / "ok.cs", d / "bad.cs"
+    ok.write_text(PRE_SCRIPT, encoding="utf-8")
+    bad.write_text(PRE_SCRIPT.replace('SwStage("plan");', 'SwStage("plan"); int zz = NoSuchThing;'), encoding="utf-8")
+    res = rc.check([str(ok), str(bad)])
+    assert res[0]["status"] == "PASS" and res[0]["prelude"]["insert_after_line"] == 3, res[0]
+    errs = res[1]["compile"]["errors"]
+    assert errs and errs[0]["line"] == 8 and errs[0]["id"] == "CS0103", errs
+    # an error inside the prelude is reported as "prelude line N"
+    broken = _prelude_dir("// p\nint swBroken = \"x\";\n")
+    with patch.object(rc, "PRELUDE_DIR", broken):
+        out = rc.compile_all([str(ok)])[str(ok)]
+    pe = [x for x in out["errors"] if x.get("prelude_line")]
+    assert pe and pe[0]["prelude_line"] == 2 and "prelude line 2" in pe[0]["message"] and pe[0]["line"] == 0, out
+    # the demo conversion in the library compiles and lints clean
+    demo = rc.SWARM / "library" / "revit" / "examples" / "prelude-demo.cs"
+    r = rc.check([str(demo)])[0]
+    assert r["status"] == "PASS" and not r["lint"]["errors"], r
+
+
 def test_selftest():
     if not have_toolchain():
         return

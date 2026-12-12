@@ -96,6 +96,45 @@ wait, and reconciliation time. With `run_id` set in the active project pointer, 
 records completed CAD MCP durations that Claude Code makes available under `logs/<run-id>.bridge/`.
 The report labels these separately as `bridge_tool_s`; work outside a queue interval is counted as unassigned.
 
+### `next`, agent types, combined writer stages, fast precheck (2026-12-11)
+
+`python tools/run_queue.py "<queue.json>" next [--finish <stage> pass|fail|uncertain [--scout <scout.json>]
+[--invalidate <scope> ...|--invalidate-all]] [--max N] [--no-briefs] [--fast-precheck]` replaces the
+finish / ready / start / check_task / model_index show / brief-writing round of turns with one call. It applies the
+finish exactly like `finish`, then starts every dispatchable stage (one active stage per revit/acad lane, offline
+unlimited unless `--max`), with the same project-registry check as `start` (a refusal is exit 2 and changes
+nothing). Writer stages (agent revit-writer / acad-writer) first run `check_task.py`'s check on their task.json:
+exit 1/2/3 (or no task.json) leaves the stage ready and lists it under `blocked` with the reason; the lane then goes
+to the next ready stage. Each started stage (except orchestrator/human ones) gets a brief written by `tools/brief.py`
+to `<project>/manifests/briefs/<stage>.<attempt>.md` (templates in `templates/briefs/<agent>.md`; task facts only).
+Output, one JSON line:
+
+```json
+{"run_id": "...", "finished": {"id": "...", "status": "pass", "index": {}},
+ "started": [{"stage": "dw-T1", "task": "C22-R1-T1", "lane": "revit", "agent": "revit-writer",
+              "kind": "dryrun+write", "check": "ok | warn:<...> | n/a", "brief": "<path>"}],
+ "blocked": [{"stage": "...", "task": "...", "lane": "...", "agent": "...", "reason": "check_task exit 3 ..."}],
+ "waiting_on": [{"stage": "...", "task": "...", "lane": "...", "status": "running|uncertain"}],
+ "human": [{"stage": "...", "task": "..."}], "pending": 4}
+```
+
+Optional plan fields per stage (backward compatible): `"agent"` (the agent type to dispatch) and `"kind"`. Without
+`"agent"` it is inferred from the lane and the stage-id prefix: `script-*` scripter-revit/scripter-acad (task.json
+app, else the task's script extension .cs/.lsp, else the project's only app), `precheck-*` script-checker (Revit;
+AutoCAD = orchestrator lint), `dryrun-*` / `dw-*` / `write-*` / `export-*` / `publish-*` revit-writer or
+acad-writer, `verify-*` verifier, `visual-*` visual-verifier, `scout-*` revit-scout / acad-scout, `snapshot*`
+snapshot-taker, `sync*` orchestrator, `debug-*` script-debugger; human lane = human, tracker lane = orchestrator.
+
+Combined writer stage: `"kind": "dryrun+write"` (or a `dw-` stage id) is ONE writer agent that runs the dry run and,
+only if every GO condition holds, the real write in the same session (brief line `mode: dryrun+write`). It finishes
+pass/fail/uncertain like a write stage; fail-cycle and the debug ladder are unchanged. Opt-in per stage; plain
+`dryrun-` / `write-` stages keep working (`mode: dryrun` / `mode: write`).
+
+`--fast-precheck`: a ready `precheck-*` stage first tries `tools/precheck_fast.py <task.json>` (deterministic
+compile + lint + gotcha gate for low-risk Revit tasks; rule in its header). A PASS writes `<task>.precheck.json` in
+script-checker's exact format (plus `"checker": "precheck_fast"`), finishes the stage at once (`auto_passed`) and its
+dependents start in the same call; otherwise the stage starts for script-checker with `fast_precheck` = the reason.
+
 The scoped model cache uses the stable document identity and run ID. An entry covers only its named scope.
 Use `python tools/model_index.py show|merge|invalidate …` from the orchestrator as documented in the
 markup prompt. A fresh scout is required for missing or invalidated target evidence. The writer's live

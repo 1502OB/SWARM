@@ -34,6 +34,15 @@ What it does (2026-11-11):
    `// gotcha-ok: G<n> <reason>` (listed under lint.waivers).
 Exit 0 = PASS (no errors; warnings allowed), 1 = FAIL, 2 = tool problem (no runtime/Roslyn/Revit DLLs).
 
+Prelude (2026-12-11, library/revit/PRELUDE.md): a script with the line `// @prelude swarm` in its first 15 lines gets
+library/revit/swarm_prelude.cs (shared sw*/Sw* helpers: parameters, result/log files, failure + dialog capture,
+SwTx/SwGroup dry-run harness) inserted right after its leading comment block (the line-1 marker stays line 1). Compile
+and --emit-* use the combined text; compile errors are mapped to script lines or say "prelude line N". The lint runs
+on the script itself and counts prelude calls (SwResult/SwFail = done= line, SwDocGuard = document guard, swDry/SwTx/
+SwGroup = dry run, SwTx/SwGroup = own transaction). The sha256 of a prelude script (evidence, precheck rows, reuse) is
+the sha256 of the COMBINED text, so a prelude change invalidates its PASS. --emit-file writes the combined text to
+<script dir>/.emit/<script name> and prints that path and sha (never the source).
+
 The compiler host (tools/revit_cs/RevitCsHost.cs) is built once into cache/revit_cs/ with the .NET Framework csc.exe
 (no .NET SDK needed) and rebuilt when its source or the plugin's Roslyn changes.
 Overrides: REVIT_DIR (default C:/Program Files/Autodesk/Revit 2025), REVIT_MCP_ROSLYN_DIR, DOTNET_ROOT.
@@ -184,9 +193,11 @@ def compile_all(paths, sources=None):
         wrapped = {}
         for i, p in enumerate(paths):
             code = sources[p][1] if sources is not None else Path(p).read_text(encoding="utf-8-sig")
+            pre = prelude_info(code)
             w = tmp / f"s{i}.cs"
-            w.write_bytes((PREFIX + code + SUFFIX).encode("utf-8"))  # byte-exact: text mode would double \r
-            wrapped[str(w)] = (p, code.count("\n") + 1)
+            body = pre["combined"] if pre and not pre.get("error") else code
+            w.write_bytes((PREFIX + body + SUFFIX).encode("utf-8"))  # byte-exact: text mode would double \r
+            wrapped[str(w)] = (p, body.count("\n") + 1, pre if pre and not pre.get("error") else None)
         r = subprocess.run([str(exe), str(host), str(reflist)] + list(wrapped), capture_output=True,
                            text=True, encoding="utf-8", errors="replace")
         if r.returncode not in (0, 1) or "FILE\t" not in r.stdout:
@@ -198,12 +209,22 @@ def compile_all(paths, sources=None):
             if f[0] == "FILE":
                 cur = wrapped[f[1]]
             elif f[0] == "DIAG" and cur and len(f) >= 6:
-                src, nlines = cur
+                src, nlines, pre = cur
                 sev, cid, wl, col, msg = f[1], f[2], int(f[3]), int(f[4]), f[5]
                 ln = wl - OFFSET
                 d = {"line": ln if 1 <= ln <= nlines else 0, "live_line": wl - 1, "col": col, "id": cid, "message": msg}
                 if d["line"] == 0:
                     d["message"] += " (in the plugin wrapper: e.g. a code path without return, or unbalanced braces)"
+                elif pre:
+                    # combined line -> script line, or a line of the prelude itself
+                    d["combined_line"] = ln
+                    at, n = pre["insert_at"], pre["prelude_lines"]
+                    if ln > at + n:
+                        d["line"] = ln - n
+                    elif ln > at:
+                        d["line"] = 0
+                        d["prelude_line"] = ln - at
+                        d["message"] += f" (prelude line {ln - at}: {pre['path']})"
                 if sev == "Error":
                     out[src]["errors"].append(d)
                 elif cid in KEEP_WARN:
@@ -466,8 +487,8 @@ def gotcha_errors(code, path=""):
 # L1 / L5 helpers (2026-11-25 false-positive review of 76 prechecks: L5-dryrun-order 12x, L1-mode 6x overruled)
 MODE_PHRASE_RE = re.compile(r"\b(auto|none)\s+(?:transaction(?:\s*mode)?|mode)\b", re.I)  # "Auto transaction."
 NONE_ONLY_RE = re.compile(r"\.\s*(Export|EditFamily|LoadFamily)\s*\(")
-DRY_IF_RE = re.compile(r"\bif\s*\(\s*!?\s*(dry\w*|isDry\w*|probe\w*)\b", re.I)
-DRY_ANY_RE = re.compile(r"\bif\s*\(\s*!?\s*(dry\w*|isDry\w*|probe\w*)\b|\b(dry\w*|isDry\w*)\s*(\?|\|\||&&)", re.I)
+DRY_IF_RE = re.compile(r"\bif\s*\(\s*!?\s*(dry\w*|isDry\w*|probe\w*|swDry)\b", re.I)
+DRY_ANY_RE = re.compile(r"\bif\s*\(\s*!?\s*(dry\w*|isDry\w*|probe\w*|swDry)\b|\b(dry\w*|isDry\w*|swDry)\s*(\?|\|\||&&)", re.I)
 TX_VAR_RE = re.compile(r"\b(\w+)\s*=\s*new\s+(SubTransaction|Transaction|TransactionGroup)\s*\(")
 
 
@@ -497,12 +518,25 @@ def lint(path: str, code: str, waivers_out=None, info=None):
     def add(lst, rule, pos, msg):
         lst.append({"rule": rule, "line": line_of(code, pos) if pos is not None else 0, "message": msg})
 
+    # prelude scripts (library/revit/PRELUDE.md): the lint runs on the script text; prelude calls count as the pieces
+    pre = prelude_info(code)
+    if pre and pre.get("error"):
+        add(errs, "P0-prelude", None, pre["error"])
+        pre = None
+    if pre:
+        errs.extend(prelude_content_errors(pre))
+        if not re.search(r"\bSwInit\s*\(", b):
+            add(errs, "P1-prelude-init", None, "prelude script never calls SwInit(task, manifestsDir): the return has no "
+                "task id and no <task>.<mode>.<req>.result.txt is written (R88/R126)")
     header = "\n".join(code.splitlines()[:25])
     m = MODE_RE.search(header) or MODE_PHRASE_RE.search(header)
     mode = m.group(1).lower() if m else None
     # A Transaction opened only when the document is not already modifiable (dry-run simulation) is fine in auto mode.
     starts = [x for x in re.finditer(r"\bnew\s+(Transaction|TransactionGroup)\s*\(", b)
               if "IsModifiable" not in b[max(0, b.rfind("\n", 0, x.start()) - 200):x.start()]]
+    if pre:
+        starts += list(PRE_TX_RE.finditer(b))  # SwTx / SwGroup open their own Transaction (transactionMode "none")
+        starts.sort(key=lambda x: x.start())
     cleanup = ".cleanup." in Path(path).name.lower()
     writes = list(WRITE_RE.finditer(b))
     if mode is None:
@@ -523,14 +557,21 @@ def lint(path: str, code: str, waivers_out=None, info=None):
     if mode == "none" and writes and not starts:
         add(errs, "L3-no-transaction", writes[0].start(),
             'transactionMode "none" with model changes but no Transaction: Revit rejects the change')
-    dry = re.search(r'"dryrun"', code, re.I)
+    dry = re.search(r'"dryrun"', code, re.I) or (pre and PRE_DRY_RE.search(b))
     if not dry and re.search(r'"probe"', code, re.I):
         dry = True
         add(warns, "L4-dryrun-name", None, 'dry run is named "probe": the writer sends ["dryrun"]; use that name')
     if writes and not dry:
         add(warns if cleanup else errs, "L4-dryrun", None, 'no "dryrun" mode: every Revit script supports parameters '
             '["dryrun"] (read-only preflight that returns before any change)' + (" (cleanup script: recommended)" if cleanup else ""))
-    if writes and dry:
+    harness = PRE_TX_RE.search(b) if pre else None
+    if writes and dry and harness:
+        # SwTx rolls back its Transaction in the dry run and re-reads (R99); SwGroup commits inside a group (R47)
+        if re.search(r"\bSwGroup\s*\(", b):
+            add(warns, "L5-dryrun-group", re.search(r"\bSwGroup\s*\(", b).start(), "SwGroup dry run commits inside a "
+                "TransactionGroup and rolls it back: allowed only for geometry/pipe/delete scripts (R47/R77), a blocker "
+                "for view/sheet/annotation scripts (R86): use SwTx or a read-only dry run there")
+    elif writes and dry:
         dpos = DRY_IF_RE.search(b)
         # Constructing a Transaction / SubTransaction is not a change (most overruled L5 findings fired on it).
         changes = [x for x in writes if not x.group(0).startswith("new")]
@@ -546,10 +587,10 @@ def lint(path: str, code: str, waivers_out=None, info=None):
                         "; the dry run rolls back a TransactionGroup: allowed only for geometry/pipe/delete scripts "
                         "with checked statuses and a post-rollback re-read (R47/R77), a blocker for view/sheet "
                         "scripts (R86)" if rolled == "group" else ""))
-    if "done=" not in code:
+    if "done=" not in code and not (pre and PRE_RESULT_RE.search(b)):
         add(errs if writes else warns, "L6-summary", None,
             "the return does not end with a `done=<n> skipped=<n> failed=<n>` line")
-    if not re.search(r"\bdocument\s*\.\s*(Title|PathName)\b", b):
+    if not re.search(r"\bdocument\s*\.\s*(Title|PathName)\b", b) and not (pre and PRE_GUARD_RE.search(b)):
         add(warns, "L7-doc-guard", None, "no document.Title/PathName check: guard against the wrong model being "
             "active (two Revit instances share one bridge)")
     for rx, rule, msg in ((_deny(), "L8-denied", "blocked by writer_guard (file operations belong to revit-ops)"),
@@ -589,10 +630,107 @@ def lint(path: str, code: str, waivers_out=None, info=None):
     return mode, errs, warns
 
 
+# ----------------------------------------------------------------------------------------------- prelude
+# 2026-12-11 (speed pass): `// @prelude <name>` in the first PRELUDE_SCAN lines opts a script into a shared prelude of
+# method-body statements (library/revit/<file>), inserted right after the script's leading comment block so the
+# line-1 marker (expectMarker) stays line 1. See library/revit/PRELUDE.md.
+PRELUDE_DIR = SWARM / "library" / "revit"
+PRELUDES = {"swarm": "swarm_prelude.cs"}
+PRELUDE_SCAN = 15
+PRELUDE_RE = re.compile(r"^[^\S\n]*//[^\S\n]*@prelude[^\S\n]+([\w-]+)[^\S\n]*$")
+# prelude-provided pieces the contract lint accepts in place of hand-written ones
+PRE_RESULT_RE = re.compile(r"\bSw(Result|NoGo|Fail|FailEx)\s*\(")
+PRE_GUARD_RE = re.compile(r"\bSwDocGuard\s*\(")
+PRE_TX_RE = re.compile(r"\bSw(Tx|Group)\s*\(")
+PRE_DRY_RE = re.compile(r"\b(swDry|swMode)\b|\bSw(Tx|Group)\s*\(")
+
+
+def prelude_directive(code):
+    """Prelude name from a `// @prelude <name>` line in the first PRELUDE_SCAN lines, else None."""
+    for line in code.split("\n")[:PRELUDE_SCAN]:
+        m = PRELUDE_RE.match(line)
+        if m:
+            return m.group(1)
+    return None
+
+
+def prelude_info(code):
+    """None for a script without the directive; else {name, path, sha256, insert_at, prelude_lines, combined} or
+    {name, error}. insert_at = number of script lines before the prelude (the leading // and blank lines)."""
+    name = prelude_directive(code)
+    if name is None:
+        return None
+    if name not in PRELUDES:
+        return {"name": name, "error": f"unknown prelude '{name}' (known: {', '.join(sorted(PRELUDES))})"}
+    path = PRELUDE_DIR / PRELUDES[name]
+    try:
+        data = path.read_bytes()
+    except OSError as e:
+        return {"name": name, "error": f"prelude file {path.as_posix()} unreadable: {e}"}
+    text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    if not text.endswith("\n"):
+        text += "\n"
+    lines = code.split("\n")
+    k = 0
+    while k < len(lines) and (not lines[k].strip() or lines[k].lstrip().startswith("//")):
+        k += 1
+    head = "\n".join(lines[:k])
+    combined = (head + "\n" if k else "") + text + "\n".join(lines[k:])
+    return {"name": name, "path": path.resolve().as_posix(), "sha256": hashlib.sha256(data).hexdigest(),
+            "insert_at": k, "prelude_lines": text.count("\n"), "combined": combined}
+
+
+def emit_path(path):
+    """Where --emit-file writes a prelude script's combined text: <script dir>/.emit/<script name>."""
+    p = Path(path).resolve()
+    return p.parent / ".emit" / p.name
+
+
+def write_emit(path, combined):
+    """Write the combined text atomically; return (path, sha256 of the bytes written)."""
+    target = emit_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    data = combined.encode("utf-8")
+    fd, tmp = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return target, hashlib.sha256(target.read_bytes()).hexdigest()
+
+
+def prelude_content_errors(pre):
+    """Forbidden-content rules (L8-L13) run on the prelude text itself, reported as P2-prelude-content."""
+    errs = []
+    try:
+        text = Path(pre["path"]).read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    except OSError:
+        return errs
+    b = blank(text)
+    for rx, why in ((_deny(), "writer_guard deny list"), (UI_RE, "UI call"), (VIEW_RE, "active view change"),
+                    (IO_RE, "file/process/reflection call"), (re.compile(r"\b(GetMethod|InvokeMember)\b"), "reflection")):
+        x = rx.search(b)
+        if x:
+            errs.append({"rule": "P2-prelude-content", "line": 0, "prelude_line": line_of(text, x.start()),
+                         "message": f"prelude line {line_of(text, x.start())} `{x.group(0).strip()}`: {why}"})
+    return errs
+
+
 # ----------------------------------------------------------------------------------------------- main
 def read_source(path):
+    """(sha256, code). code is the script text (newlines normalised). sha256 is of the file bytes, or for a prelude
+    script of the combined text that --emit-file writes, so a prelude change changes the sha (and voids a PASS)."""
     data = Path(path).read_bytes()
     code = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    pre = prelude_info(code)
+    if pre and not pre.get("error"):
+        return hashlib.sha256(pre["combined"].encode("utf-8")).hexdigest(), code
     return hashlib.sha256(data).hexdigest(), code
 
 
@@ -703,6 +841,11 @@ def check(paths, sources=None, bound=None, library=False):
             row["bound"] = bound
         if library:
             row["library"] = True
+        pre = prelude_info(code)
+        if pre and not pre.get("error"):
+            row["prelude"] = {"name": pre["name"], "path": pre["path"], "sha256": pre["sha256"],
+                              "source_sha256": file_sha256(p), "insert_after_line": pre["insert_at"],
+                              "emit": emit_path(p).as_posix()}
         results.append(row)
     return results
 
@@ -830,12 +973,24 @@ def main(argv):
             matches = False
         if matches:
             digest, code = sources[paths[0]]
+            pre = prelude_info(code)
+            pre = pre if pre and not pre.get("error") else None
+            if pre:  # what runs is the combined text; its sha is the digest the precheck matched
+                code = pre["combined"]
             if "--emit-file" in argv:
                 first = code.split("\n", 1)[0].strip()
-                print(json.dumps({"status": "PASS", "precheck_reused": True, "precheck_kind": kind, "sha256": digest,
-                                  "codeFile": os.path.abspath(paths[0]),
-                                  "expectMarker": first if first.startswith("//") else None,
-                                  "lines": code.count("\n") + 1}))
+                out_row = {"status": "PASS", "precheck_reused": True, "precheck_kind": kind, "sha256": digest,
+                           "codeFile": os.path.abspath(paths[0]),
+                           "expectMarker": first if first.startswith("//") else None,
+                           "lines": code.count("\n") + 1}
+                if pre:
+                    target, written = write_emit(paths[0], code)
+                    if written != digest:
+                        print(f"revit_cs_check: emitted file sha {written} differs from the precheck sha {digest}")
+                        return 2
+                    out_row.update({"codeFile": str(target), "source": os.path.abspath(paths[0]),
+                                    "prelude": pre["path"], "prelude_sha256": pre["sha256"]})
+                print(json.dumps(out_row))
             else:
                 print(json.dumps({"status": "PASS", "precheck_reused": True, "precheck_kind": kind, "sha256": digest,
                                   "code": code}))

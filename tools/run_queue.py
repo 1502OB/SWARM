@@ -6,6 +6,9 @@
     python tools/run_queue.py <queue.json> add <plan.json>
     python tools/run_queue.py <queue.json> ready
     python tools/run_queue.py <queue.json> start <stage-id>
+    python tools/run_queue.py <queue.json> next [--finish <stage-id> <pass|fail|uncertain> [--scout <scout.json>]
+                                              [--invalidate <scope> ...] [--invalidate-all]] [--max N]
+                                              [--no-briefs] [--fast-precheck]
     python tools/run_queue.py <queue.json> finish <stage-id> <pass|fail|uncertain> [--scout <scout.json>]
                                               [--invalidate <scope> ...] [--invalidate-all]
     python tools/run_queue.py <queue.json> resolve <stage-id> <pass|fail>
@@ -24,6 +27,11 @@ swarm/manifests/project.json and never touches another project's entry; with no 
 finish does the model-index work (app = the stage lane, revit/acad only): --scout merges the scout's index_scopes,
 --invalidate invalidates the named scopes (reason write), --invalidate-all and every `uncertain` outcome invalidate
 the whole document (reason uncertain). Merge runs before invalidate. The attempt records it as "index".
+next (2026-12-11) = finish (same validation and model-index work) + start every dispatchable stage (one per revit/acad
+lane, same pointer check as start) + check_task.py for writer stages (exit 1/2/3 = left ready, listed in "blocked") +
+a brief per started stage (tools/brief.py -> <project>/manifests/briefs/<stage>.<attempt>.md). One JSON line:
+{"run_id","finished","started":[{"stage","task","lane","agent","kind"?,"check","brief"}],"blocked":[{...,"reason"}],
+"waiting_on":[{"stage","task","lane","status"}],"human":[{"stage","task"}],"pending":n,"auto_passed"?:[...]}.
 fail-cycle counts failures per task (dry-run-driven redesigns too) and prints the next step from DEBUG_LADDER.
 Exit 0 = ok, 2 = input/state error (nothing changed), 4 = fail-cycle says stop and ask Jeremy.
 """
@@ -85,6 +93,11 @@ def new_queue(plan, now):
             raise ValueError(f"{name}: after must be a list of stage IDs")
         stages[name] = {"task": task, "lane": lane, "after": after, "attempts": [], "status": "pending",
                         "ready_at": None}
+        for key in ("agent", "kind"):  # optional (2026-12-11, `next`); absent = inferred from the stage id
+            if key in entry:
+                if not isinstance(entry[key], str) or not entry[key].strip():
+                    raise ValueError(f"{name}: {key} must be a nonempty string")
+                stages[name][key] = entry[key].strip()
     if not stages or not isinstance(plan["run_id"], str) or not plan["run_id"].strip():
         raise ValueError("plan needs a run ID and stages")
     missing = {d for stage in stages.values() for d in stage["after"] if d not in stages}
@@ -104,7 +117,7 @@ def mark_ready(queue, now):
             stage["ready_at"] = now
 
 
-def available(queue):
+def available(queue, skip=()):
     stages = queue["stages"]
     busy = {stage["lane"] for stage in stages.values()
             if stage["status"] in ("running", "uncertain") and stage["lane"] != "offline"}
@@ -115,6 +128,8 @@ def available(queue):
     for name, stage in sorted(stages.items(), key=lambda pair: pair[1]["lane"] not in BRIDGES):
         lane = stage["lane"]
         reserved = len(active_apps - busy) if lane == "offline" else 0
+        if name in skip:
+            continue
         if stage["status"] == "pending" and stage["ready_at"] is not None and lane not in busy and (
                 slots > reserved or lane in {"human", "tracker"}):
             yield name, stage
@@ -389,6 +404,190 @@ def report(queue, calls=()):
                                 for task, totals in by_task.items()}}
 
 
+# ---- next: finish + start every dispatchable stage + task checks + briefs in one call (2026-12-11 speed pass)
+WRITERS = {"revit": "revit-writer", "acad": "acad-writer"}
+KIND_PREFIXES = (("dw-", "dryrun+write"), ("dryrun-", "dryrun"), ("write-", "write"), ("export-", "export"),
+                 ("publish-", "publish"))
+NO_CHECK_AGENTS = ("human", "orchestrator")
+
+
+def manifests_dir(queue):
+    """<project_folder>/manifests (project_folder "swarm/<name>" is relative to SWARM's parent), else swarm/manifests."""
+    folder = (queue.get("project") or {}).get("project_folder")
+    return (SWARM.parent / folder / "manifests") if folder else SWARM / "manifests"
+
+
+def load_task(queue, task):
+    path = manifests_dir(queue) / f"{task}.task.json"
+    try:
+        data = load_json(path) if path.is_file() else None
+    except (OSError, ValueError):
+        data = None
+    return path, data if isinstance(data, dict) else None
+
+
+def task_app(queue, stage):
+    """revit|acad|None: the bridge lane, else task.json app, else the task's script extension, else the project."""
+    if stage["lane"] in BRIDGES:
+        return stage["lane"]
+    task = load_task(queue, stage["task"])[1]
+    if task and task.get("app") in BRIDGES:
+        return task["app"]
+    scripts = SWARM / "scripts"
+    for ext, app in (("cs", "revit"), ("lsp", "acad")):
+        if (scripts / f"{stage['task']}.{ext}").is_file() or any(scripts.glob(f"{stage['task']}.*.{ext}")):
+            return app
+    project = queue.get("project") or {}
+    apps = [app for app in ("revit", "acad") if project.get(f"{app}_document_id")]
+    return apps[0] if len(apps) == 1 else None
+
+
+def stage_kind(name, stage):
+    """plan "kind", else from the stage id prefix: dw- = dryrun+write (one writer does the dry run and, only if every
+    GO condition holds, the real write), dryrun-, write-, export-, publish-; else None."""
+    if stage.get("kind"):
+        return stage["kind"]
+    lowered = name.lower()
+    return next((kind for prefix, kind in KIND_PREFIXES if lowered.startswith(prefix)), None)
+
+
+def stage_agent(queue, name, stage):
+    """plan "agent", else inferred from the lane and the stage id prefix (README queue section)."""
+    if stage.get("agent"):
+        return stage["agent"]
+    lane, lowered = stage["lane"], name.lower()
+    if lane == "human":
+        return "human"
+    if lane == "tracker":
+        return "orchestrator"
+    prefix = lowered.split("-", 1)[0]
+    if lowered.startswith(("snapshot",)):
+        return "snapshot-taker"
+    if lowered.startswith("sync"):
+        return "orchestrator"
+    if prefix in ("verify", "visual", "debug"):
+        return {"verify": "verifier", "visual": "visual-verifier", "debug": "script-debugger"}[prefix]
+    app = task_app(queue, stage)
+    if prefix == "script":
+        return f"scripter-{app}" if app else None
+    if prefix == "precheck":
+        return "orchestrator" if app == "acad" else "script-checker"
+    if prefix in ("dryrun", "dw", "write", "export", "publish"):
+        return WRITERS.get(app)
+    if prefix == "scout":
+        return f"{app}-scout" if app else None
+    return None
+
+
+def task_check(queue, stage):
+    """(verdict, None) = start it ("ok" | "warn:<...>"); (None, reason) = leave it ready (check_task exit 1/2/3)."""
+    import check_task
+    path, task = load_task(queue, stage["task"])
+    if task is None:
+        return None, f"no task.json at {path.as_posix()} (writers refuse without it, O26)"
+    try:
+        errors, warnings, _, needs_scout = check_task.check(path)
+    except (OSError, ValueError, TypeError) as error:
+        return None, f"check_task exit 2: {error}"
+    if errors:
+        return None, "check_task exit 1: " + "; ".join(errors[:3])
+    if needs_scout:
+        return None, "check_task exit 3 (fresh targeted scout): " + "; ".join(needs_scout[:3])
+    return ("warn:" + "; ".join(warnings[:3])) if warnings else "ok", None
+
+
+def _start(queue, name, now):
+    stage = queue["stages"][name]
+    stage["status"] = "running"
+    stage["attempts"].append({"ready_at": stage["ready_at"], "started_at": now})
+    mark_ready(queue, now)
+
+
+def fast_precheck(queue, stage):
+    """(True, info) when tools/precheck_fast.py wrote a PASS for the stage's task, else (False, reason)."""
+    import precheck_fast
+    path, task = load_task(queue, stage["task"])
+    if task is None:
+        return False, "no task.json"
+    code, out = precheck_fast.run(path)
+    return code == 0, out.get("written") if code == 0 else out.get("reason")
+
+
+def next_stages(queue, now, finish=None, scout=None, scopes=(), invalidate_all=False, limit=None, briefs=True,
+                fast=False):
+    """Apply an optional finish, then start every dispatchable stage (one per revit/acad lane). Returns the result."""
+    stages = queue["stages"]
+    finished = None
+    if finish:
+        name, outcome = finish
+        if name not in stages:
+            raise ValueError(f"unknown stage {name}")
+        precheck_finish(queue, name, scout, scopes, invalidate_all)
+        transition(queue, "finish", name, outcome, now)
+        finished = {"id": name, "status": stages[name]["status"]}
+    # Pointer check before anything leaves memory: a refusal (exit 2) changes nothing, like `start`.
+    pointer = check_pointer(queue) if next(iter(available(queue)), None) else ("unchecked", None)
+    if finish:
+        record = index_work(queue, stages[finish[0]], finish[1], scout, scopes, invalidate_all)
+        if record is not None:
+            stages[finish[0]]["attempts"][-1]["index"] = record
+            finished["index"] = record
+    result = {"run_id": queue["run_id"], "finished": finished, "started": [], "blocked": [], "waiting_on": [],
+              "human": []}
+    if pointer[0] == "register":
+        result["pointer_registered"] = restore_pointer(*pointer[1]).as_posix()
+    before = {name for name, stage in stages.items() if stage["status"] in ("running", "uncertain")}
+    skip, auto = set(), []
+    while limit is None or len(result["started"]) + len(result["human"]) < limit:
+        name = next((n for n, _ in available(queue, skip)), None)
+        if name is None:
+            break
+        stage = stages[name]
+        agent = stage_agent(queue, name, stage)
+        row = {"stage": name, "task": stage["task"], "lane": stage["lane"], "agent": agent or "orchestrator"}
+        kind = stage_kind(name, stage)
+        if kind:
+            row["kind"] = kind
+        if agent in WRITERS.values():
+            verdict, reason = task_check(queue, stage)
+            if reason:
+                result["blocked"].append(dict(row, reason=reason))
+                skip.add(name)
+                continue
+            row["check"] = verdict
+        else:
+            row["check"] = "n/a"
+        if fast and agent == "script-checker":
+            passed, info = fast_precheck(queue, stage)
+            if passed:  # deterministic PASS written: the stage is done, its dependents may now be ready
+                _start(queue, name, now)
+                transition(queue, "finish", name, "pass", now)
+                stage["attempts"][-1]["auto"] = "precheck_fast"
+                auto.append({"stage": name, "task": stage["task"], "precheck": info})
+                continue
+            row["fast_precheck"] = info
+        _start(queue, name, now)
+        if stage["lane"] == "human":
+            result["human"].append({"stage": name, "task": stage["task"]})
+            continue
+        if briefs and agent not in NO_CHECK_AGENTS and agent:
+            import brief
+            try:
+                path = brief.write_brief(queue, name)
+                row["brief"] = path.as_posix() if path else None
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                row["brief"], row["brief_error"] = None, str(error)
+        else:
+            row["brief"] = None
+        result["started"].append(row)
+    if auto:
+        result["auto_passed"] = auto
+    result["waiting_on"] = [{"stage": name, "task": stages[name]["task"], "lane": stages[name]["lane"],
+                             "status": stages[name]["status"]} for name in stages if name in before]
+    result["pending"] = sum(stage["status"] == "pending" for stage in stages.values())
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("queue", type=Path)
@@ -401,6 +600,15 @@ def main(argv=None):
             sub.add_argument("--" + field.replace("_", "-"), dest=field)
     commands.add_parser("add").add_argument("plan", type=Path)
     commands.add_parser("ready")
+    sub = commands.add_parser("next", help="finish (optional) + start every dispatchable stage + checks + briefs")
+    sub.add_argument("--finish", nargs=2, metavar=("STAGE", "OUTCOME"))
+    sub.add_argument("--scout", type=Path)
+    sub.add_argument("--invalidate", nargs="+", action="extend", default=[], metavar="SCOPE")
+    sub.add_argument("--invalidate-all", action="store_true")
+    sub.add_argument("--max", type=int, dest="limit", help="start at most N stages in this call")
+    sub.add_argument("--no-briefs", action="store_true")
+    sub.add_argument("--fast-precheck", action="store_true",
+                     help="precheck-* stages: try tools/precheck_fast.py first; a PASS finishes the stage at once")
     commands.add_parser("report")
     commands.add_parser("cycles")
     sub = commands.add_parser("fail-cycle", description=DEBUG_LADDER_DOC,
@@ -452,6 +660,17 @@ def main(argv=None):
                 result = {"run_id": queue["run_id"],
                           "ready": [{"id": name, "task": stage["task"], "lane": stage["lane"]}
                                     for name, stage in available(queue)]}
+            elif args.command == "next":
+                if args.finish and args.finish[1] not in ("pass", "fail", "uncertain"):
+                    raise ValueError("--finish outcome must be pass, fail or uncertain")
+                if (args.scout or args.invalidate or args.invalidate_all) and not args.finish:
+                    raise ValueError("--scout/--invalidate need --finish")
+                if args.limit is not None and args.limit < 0:
+                    raise ValueError("--max must be >= 0")
+                result = next_stages(queue, now, tuple(args.finish) if args.finish else None, args.scout,
+                                     args.invalidate, args.invalidate_all, args.limit, not args.no_briefs,
+                                     args.fast_precheck)
+                save_json(args.queue, queue)
             elif args.command == "report":
                 result = report(queue, bridge_calls(queue["run_id"]))
             elif args.command == "cycles":
@@ -473,6 +692,7 @@ def main(argv=None):
                     raise ValueError("new stages belong to a different run")
                 current = queue["stages"]
                 specs = [{"id": name, "task": stage["task"], "lane": stage["lane"], "after": stage["after"]}
+                         | {key: stage[key] for key in ("agent", "kind") if key in stage}
                          for name, stage in current.items()]
                 expanded = new_queue({"run_id": plan["run_id"], "stages": specs + plan["stages"]}, now)
                 for name in current:

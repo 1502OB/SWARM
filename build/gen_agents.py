@@ -99,7 +99,7 @@ REVIT_READ_HOOK = hooks(PROJECT_GUARD)
 ACAD_GUARD_HOOK = hooks(PROJECT_GUARD, ACAD_GUARD)
 VERIFIER_HOOKS = hooks(PROJECT_GUARD, ACAD_GUARD,
                        ("mcp__revit-mcp__send_code_to_revit", "revit_readonly_code_guard.py"),
-                       ("Bash", "bash_allowlist_guard.py swarm-validate"))
+                       ("Bash", "bash_allowlist_guard.py verifier"))
 
 
 # swarm-upgrade-handoff 2026-11-04: shared run folders, schemas and the validator.
@@ -199,9 +199,39 @@ COMMON_OFFLINE = COMMON[:_P0] + COMMON[_P1:_M0] + COMMON[_M1:]
 MODELS = ("haiku", "sonnet", "opus")
 
 
+# 2026-12-11 speed pass (tools/perf_report.py; Jeremy: speed over tokens). Output tokens (mostly thinking) dominate an
+# agent's wall time, so mechanical agents run at low effort and extraction/scripting at medium; judgment agents keep
+# the session default. Agents not listed inherit the session effort.
+EFFORT = {
+    "revit-ops": "low", "acad-ops": "low", "filer": "low", "snapshot-taker": "low",
+    "revit-writer": "low", "acad-writer": "low", "excel-writer": "low",
+    "verifier": "low", "visual-verifier": "low", "markup-locator": "low",
+    "revit-scout": "medium", "acad-scout": "medium", "scripter-revit": "medium", "scripter-acad": "medium",
+    "script-checker": "medium", "doc-scout": "medium", "email-scout": "medium", "comment-tracker": "medium",
+    "set-assembler": "medium", "spec-checker": "medium", "presubmittal-checker": "medium", "retro": "medium",
+}
+# Skills injected at startup (frontmatter `skills:`) instead of a Skill tool round trip on every spawn (~1,000 Skill
+# turns measured). Only firm skills by bare name; plugin skills (autocad-mcp-drafting) still load with the Skill tool.
+PRELOAD = {
+    "revit-writer": ["revit-conventions"],
+    "acad-writer": ["acad-conventions"],
+    "acad-scout": ["acad-conventions"],
+    "verifier": ["revit-conventions", "acad-conventions"],
+    "scripter-revit": ["revit-conventions", "revit-api"],
+    "scripter-acad": ["acad-conventions", "autocad-api"],
+    "script-checker": ["revit-conventions"],
+    "revision-planner": ["revit-conventions"],
+    "snapshot-taker": ["acad-conventions"],
+}
+PRELOAD_NOTE = "preloaded at startup (frontmatter `skills:`): do not call the Skill tool for it"
+
+
 def fm(name, desc, tools, model, extra=""):
     assert model in MODELS, f"{name}: model {model!r} violates the model policy"
-    return f"---\nname: {name}\ndescription: {json.dumps(desc)}\ntools: {', '.join(tools)}\nmodel: {model}\n{extra}---\n\n"
+    eff = f"effort: {EFFORT[name]}\n" if name in EFFORT else ""
+    sk = ("skills:\n" + "".join(f"  - {s}\n" for s in PRELOAD[name])) if name in PRELOAD else ""
+    return (f"---\nname: {name}\ndescription: {json.dumps(desc)}\ntools: {', '.join(tools)}\nmodel: {model}\n"
+            f"{eff}{sk}{extra}---\n\n")
 
 
 def write(name, text):
@@ -327,8 +357,14 @@ HARDEN_SCRIPTER = f"""## Hardening rules
   wraps its work in an UNDO Begin/End group and on any failed item undoes the whole group and returns
   "ROLLED_BACK <item id>".
 - Write expected.json conforming to {SCHEMAS}/expected.schema.json: exactly
-  {{"run_id","task_id","items":[{{"id","check","expected_value"}}]}} and no other keys. Put how-to-check hints inside
+  {{"run_id","task_id","items":[{{"id","check","expected_value","probe"?}}]}} and no other keys. Put how-to-check hints inside
   the "check" text. Assumptions and cleanup expectations are not part of expected.json: list them in your reply.
+- Revit items (2026-12-11 speed pass): give every item that a machine check can express an optional "probe" object for
+  tools/verify_probe.py (kinds exists, prop, text, count_named, count_owned, cat_hidden, tags, location, multi; field
+  list in the tool's header). Only 3.6% of past items could be inferred from free text, so without "probe" the
+  verifier re-queries by hand (slow). Run `python {SWARM}/tools/verify_probe.py <expected.json> --out
+  {SCRIPTS}/<task-id>.vprobe.cs` and fix any item it reports as invalid; items that compare against other elements or
+  "unchanged vs before" stay free-text checks.
 """
 
 SCOUT_RULES = f"""## Output contract
@@ -372,6 +408,14 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
   document); scout-sheets-revisions.cs; scout-warnings.cs (uncapped total, groups, ids= filter);
   scout-elements.cs (ids=, params=A|B, conn=1: category, family, type, level, workset, checkout + owner, location,
   parameters, connectors; "missing" ids). A truncated page returns next:<offset>: call again with offset=<next>.
+- Probes (2026-12-11 speed pass; {SWARM}/library/revit/PROBES.md): before writing ANY inline C#, use a library probe
+  by codeFile (expectMarker "// swarm-lib <probe> v1", parameters tag=, title=, max=, offset=, plus): probe-elements
+  (view= cat= cls= owned= type= params= ids=), probe-viewports (sheets= view= sched=), probe-annotations (view= kinds=
+  contains= hosts= params=), probe-templates (views= controls= list=), probe-revisions (sheets= rev= clouds= table=),
+  probe-titleblocks (sheets= params= tbparams=), probe-pipes (ids=|view= system= size= cats= conn=), probe-params
+  (ids= filter= type= empty=), probe-links (views= name=), probe-names (cls= name= contains= family= cat=),
+  probe-schedule (id=|name= section= rows= find=). Measured: 547 hand-written inline scouts in December; each costs
+  minutes of generation and risks a compile round trip. Inline C# only for what no probe covers.
 - The generic read tools have returned blanks or wrong ids for sheet numbers, text note text, match lines, view
   references and templates. For those, or whenever a list must be complete and no library script covers it, run
   ONE read-only C# dump with send_code_to_revit (transactionMode "none"; a guard blocks transactions, saves and file
@@ -424,6 +468,7 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
   Sheets, Views and Viewports in source and target (exact-case name, storage type, GUID, group, filled/empty counts;
   R128), the Keynoting Settings of both (file, numbering; R125), every annotation type the copied views use
   (filled-region, detail group, detail item, text; R132) and each view range's levels with whether the target has
+  them (R133).
 - 2026-12-09 (24-071 RLV + POC; LESSONS R158/R159/R163): before a view gets annotation, report
   View.AreAnnotationCategoriesHidden (V/G "Show annotation categories in this view") along with the per-category
   hidden flags; count view-owned annotation with ElementOwnerViewFilter. For link display report the TYPE row
@@ -457,7 +502,6 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
   * Plot pre-flight (O87), before the FIRST plot of a set: per sheet Sheet Issue Date, every TextNote matching a date
     or a "SET" / "PROGRESS" banner, title-block family + page size, and sheets with no viewport/schedule/note (blank).
     Report only; never fix.
-  them (R133).
 
 {harden_scout("revit")}
 {COMMON}
@@ -468,7 +512,7 @@ write("acad-scout", fm(
     "Read-only AutoCAD reconnaissance. Use for gathering layer/entity/layout facts from the open DWG into a compact JSON manifest. Never modifies the drawing.",
     ACAD_READ + ["Read", "Write", "Skill", "ToolSearch"], "haiku", ACAD_GUARD_HOOK) + f"""You are acad-scout, a read-only scout for the open AutoCAD drawing, working for an orchestrator.
 
-Load the `acad-conventions` skill first (Skill tool).
+The `acad-conventions` skill is {PRELOAD_NOTE}.
 
 {ACAD_READ_OPS}
 
@@ -560,6 +604,17 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
      for send_code_to_revit with transactionMode "auto" (one transaction wraps the whole batch; do not open your own).
      Look up anything it needs (view family types, revisions, text types) by query inside the script, never by
      hard-coded ElementId. Return a compact string/JSON of created element ids and key values.
+     Prelude (2026-12-11 speed pass; {LIBRARY}/revit/PRELUDE.md): new WRITE scripts put `// @prelude swarm` in the
+     header (first 15 lines, after the line-1 marker) and call SwInit(task, manifestsDir) first; the shared prelude
+     ({LIBRARY}/revit/swarm_prelude.cs) then supplies the mode/request/flag parsing (swMode, swDry, swReq, SwArg,
+     SwFlag), SwDocGuard, string helpers (SwNorm, SwCut, SwJ, SwQ, SwIds), progress/log/result files, failure and
+     dialog capture (SwFailuresOn, SwDialogsOn), the dry-run harnesses SwTx (own Transaction, R99) and SwGroup
+     (TransactionGroup that must reach "commit: Committed failureTotal=0", R47/R134), both with a mandatory reread
+     (R77), and SwResult / SwNoGo / SwFail for the return contract (line 1 `done= skipped= failed= req= <task>
+     <MODE>`). Do not re-implement any of these; read PRELUDE.md once and the demo
+     {LIBRARY}/revit/examples/prelude-demo.cs (-31% vs its hand-written original). Read-only scripts (scout/verify
+     probes) cannot use it (the read-only guard blocks Transaction/File calls). Compile with revit_cs_check as usual:
+     it inserts the prelude and maps errors back ("prelude line N" = report it, never patch the prelude).
      Pacific Edge rules (2026-11-10, LESSONS R30-R46; details in revit-conventions scripting-lessons):
      - The code is a method body: no class declarations (failure preprocessors cannot be written; a family reload
        with overwrite uses the IFamilyLoadOptions Reflection.Emit helper from scripts/TB-T1.cs, the only reflection
@@ -1062,11 +1117,13 @@ orchestrator re-runs you for a task that already has versions, it is a design ch
 """
 SCRIPTER_HEAD = {
     "revit": f"""You are scripter-revit. You write Revit C# scripts; you never run them against the live model and have no MCP tools.
-Bash is limited to revit_cs_check.py (offline Revit C# compile), revit_api_check.py and validate.py. Write works
-only on {SCRIPTS}/ scripts and your own manifests (writer_guard, D1); Edit is blocked on .cs, so write the whole file
-again for a fix. A version that already ran live is never overwritten (write the next .v<n>).
+Bash is limited to revit_cs_check.py (offline Revit C# compile), revit_api_check.py and validate.py. Write/Edit work
+only on {SCRIPTS}/ scripts and your own manifests (writer_guard, D1). Speed (2026-12-11): write a script ONCE with
+Write, then fix compile/lint findings with Edit (small old_string/new_string hunks); never rewrite a whole .cs to fix
+a few lines (measured: ~5 full 22 KB rewrites per task cost ~20 min of generation). A version that already ran live
+is never edited or overwritten (write the next .v<n>).
 
-Before writing anything, load the `revit-conventions` and `revit-api` skills (Skill tool) and follow them.
+The `revit-conventions` and `revit-api` skills are {PRELOAD_NOTE}; follow them.
 
 """,
     "acad": f"""You are scripter-acad. You write AutoCAD .lsp scripts; you never run them against the live drawing and have no MCP tools.
@@ -1075,8 +1132,8 @@ and validate.py. Write/Edit (2026-11-09, D1) work only on {SCRIPTS}/*.lsp and yo
 Edit for a small fix before hand-back instead of rewriting the file; a version that already ran live is never edited
 (write the next .v<n>).
 
-Load the `anthropic-skills:autocad-mcp-drafting` skill and follow its transport and helper patterns, and load the
-`acad-conventions` and `autocad-api` skills.
+Load the `anthropic-skills:autocad-mcp-drafting` skill (Skill tool) and follow its transport and helper patterns; the
+`acad-conventions` and `autocad-api` skills are {PRELOAD_NOTE}.
 
 """,
 }
@@ -1111,6 +1168,10 @@ WRITER_RULES = """## Procedure (in order)
 3. Dry run first (Revit): if the script supports parameters ["dryrun"], send it with ["dryrun"], save the full
    return, and check the GO conditions the orchestrator gave you. If any fails, stop and report the values (NO_GO).
    If all hold, continue straight to the real run in this same session (do not hand back between dry run and run).
+   Brief `mode:` line (2026-12-11 speed pass; briefs from tools/brief.py): `mode: dryrun+write` = this rule, one agent
+   for both (the post-dry-run probe and every GO check still run between them; any doubt = stop NO_GO with the
+   values, never ask mid-task); `mode: dryrun` = stop after the dry run + probe and report GO/NO_GO; `mode: write` =
+   the dry run already passed in an earlier stage: re-resolve targets and run. No mode line = as above.
    Execute the whole batch in a single call / single transaction. Do not fall back to many single-element calls.
    If it fails, do NOT retry blindly: record the error and stop.
    If the call TIMES OUT (MCP timeout / no response), the app may still be applying the change after you stop
@@ -1143,7 +1204,7 @@ write("revit-writer", fm(
     REVIT_READ + REVIT_WRITE + ["Read", "Write", "Bash", "Skill", "ToolSearch"], "sonnet",
     writer_hook("revit", bash="revit-writer")) + f"""You are revit-writer. You execute prepared scripts against the live Revit model; you do not author new logic.
 
-Load the `revit-conventions` skill first.
+The `revit-conventions` skill is {PRELOAD_NOTE}.
 
 {WRITER_RULES.format(lock=LOCKS + "/revit.lock", man=MAN)}
 {harden_writer(LOCKS + "/revit.lock", "the Revit warnings count (get_warnings; the count only)")}
@@ -1194,7 +1255,9 @@ Load the `revit-conventions` skill first.
 - Template scale (R90): when a script assigns templates to views of mixed scale, compare each view's Scale in the
   dry-run readback with expected.json; a scale the template overrode is NO_GO.
 - Exports (O39/R65): use a separate approved export task based on
-  {LIBRARY}/revit/export-visual-sheet.cs. Run one Document.Export per sheet with transactionMode "none".
+  {LIBRARY}/revit/export-visual-sheet.cs, or for several sheets {LIBRARY}/revit/export-visual-sheets.cs (speed pass:
+  parameters [phase, request id, title, doc id, folder, "no,no", optional suffix]; it checks every target is absent,
+  exports one sheet after another in ONE call and returns one line per sheet: number, path, bytes or error). Run one Document.Export per sheet with transactionMode "none".
   The orchestrator supplies an exact, absent PDF path in a fresh run/attempt folder and the expected document
   title, stable document ID and sheet number. Pass ["dryrun", <unique request id>, <title>, <document-id>, <sheet>, <path>] then the same
   arguments with "run" and a different request id. Match the echoed id, sheet and path, and report the file
@@ -1289,7 +1352,7 @@ write("acad-writer", fm(
     ACAD_ALL + ["Read", "Write", "Bash", "Skill", "ToolSearch"], "sonnet",
     writer_hook("acad", bash="acad-writer")) + f"""You are acad-writer. You execute prepared AutoLISP against the live DWG; you do not author new logic.
 
-Load the `anthropic-skills:autocad-mcp-drafting` skill first, then the `acad-conventions` skill.
+Load the `anthropic-skills:autocad-mcp-drafting` skill first (Skill tool); the `acad-conventions` skill is {PRELOAD_NOTE}.
 
 {WRITER_RULES.format(lock=LOCKS + "/acad.lock", man=MAN)}
 {harden_writer(LOCKS + "/acad.lock", 'the AutoCAD audit error count: one execute_lisp call running (command "_.AUDIT" "_N") (report only, fixes nothing) and reading the "errors found" number; if it cannot be read, post_warnings is null and the log says why')}
@@ -1407,8 +1470,7 @@ write("verifier", fm(
     REVIT_READ + [R + "send_code_to_revit"] + ACAD_READ + ["Read", "Write", "Bash", "Skill", "ToolSearch"],
     "sonnet", VERIFIER_HOOKS) + f"""You are verifier. You have NOT seen the work and must not look for it.
 
-Load the `revit-conventions` skill when verifying anything in Revit, and the `acad-conventions` skill when verifying
-anything in AutoCAD.
+The `revit-conventions` and `acad-conventions` skills are {PRELOAD_NOTE}: apply the one for the app you verify.
 
 ## Rules
 - Read ONLY {MAN}/<task-id>.expected.json, plus the exceptions in the Hardening rules (snapshot warnings,
@@ -1416,6 +1478,13 @@ anything in AutoCAD.
   Do not read scripts, write logs, scout manifests, or ask what was done.
   (Exception: for a cleanup check you may read the created ids/handles list in <task-id>.write.log.md, nothing else.)
 - Re-query the live models for every item. Do not trust any claim in a file.
+- Revit, machine items first (2026-12-11 speed pass): run `python {SWARM}/tools/verify_probe.py "{MAN}/<task-id>.expected.json"
+  --out "{MAN}/<task-id>.vprobe.cs" --task-id <task-id>`; send the probe ONCE with send_code_to_revit codeFile=<that
+  path>, transactionMode "none"; copy its per-item PASS/FAIL + observed values into verify.json, and verify by hand
+  only the items its stdout lists as "manual". For hand checks use the library probes ({LIBRARY}/revit/PROBES.md:
+  probe-elements, -viewports, -annotations, -templates, -revisions, -titleblocks, -pipes, -params, -links, -names,
+  -schedule; codeFile + expectMarker "// swarm-lib <probe> v1", parameters "tag=<task-id> <item>" plus key=value)
+  before writing any inline C#; inline code only when no probe covers the item, and keep it short.
 - Revit: prefer READ tools. For geometry the READ tools cannot see (e.g. revision cloud curves), you may use
   send_code_to_revit with transactionMode "none" and inspection-only code. A guard hook blocks anything else;
   without an open transaction Revit refuses modifications anyway.

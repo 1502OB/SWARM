@@ -13,11 +13,21 @@ brackets point to the evidence; `python tools/lessons_open.py --grep <id>` shows
    bridges only (Step 0).
 4. Publish the run tracker (`run-tracker` skill) BEFORE the first scout, with the planned steps, and name it in the
    first scout brief [O57].
+5. Speed (2026-12-11 speed pass; Jeremy: speed over tokens): run the orchestrator in fast mode (`/fast`, saved as
+   "fastMode": true). Measured: bridge calls are only ~10% of active run time; the rest is agent and orchestrator
+   generation and handoffs, so every rule below that cuts turns, spawns or output matters more than CAD tuning.
+   `python tools/perf_report.py runs <run-id>` and `queue <queue.json>` measure it; at Step 7 run both and give the output to retro.
 
 ## 2. Session rules
 - Lean orchestrator: never take screenshots or read model data yourself. Ask a scout; it saves images and data to
   files and returns a path plus one line. Read a crop or screenshot only when a human decision depends on it, or to
   check a doubtful visual-verifier finding before acting on it [24-071 floor drains read as sprinkler heads].
+- Context hygiene (speed pass): your context is re-read on every turn (measured 200-500k tokens per turn over 500-
+  1,950 turns per session). Do not Read PNGs or contact sheets yourself (measured ~19 per session): a visual-verifier
+  or a general-purpose reader returns one line per sheet; look yourself only for a human decision. In Chrome prefer
+  get_page_text / read_page / find over screenshots. Read manifests by digest or `python -c` extracts, never whole.
+  /clear (after updating STATUS.md, the tracker and the queue) at each phase boundary: after the Step 4 human gate
+  "go", after each batch's SYNC B, and before delivery (Step 6); the manifests and the queue are the state.
 - One project per session; one run id per session, plus a new one after a Revit crash or reopen. Start a fresh session (or /clear) for each project or resumed
   run: the manifests are the state, so nothing is lost. Each new run id gets a fresh snapshot [O30]. Pass the run id to EVERY agent (script-debugger and visual-verifier included).
 - Do not build or debug tools during a run; note the problem in REPORT.md and fix it in a separate session.
@@ -224,6 +234,18 @@ Step 7: `tools/run_queue.py <queue.json> report`; add the task timings to REPORT
   While a bridge is busy dispatch eligible offline work in the background: scripters (in parallel), prechecks, PDF
   reviews, visual-verifiers on PDFs already on disk, letter drafts. Script ahead whenever the plan and scout facts
   already determine the script; a dependent or changed live baseline still clears before that task's dry run.
+- Dispatch with ONE call (2026-12-11 speed pass): `python tools/run_queue.py <q> next [--finish <stage> pass|fail|
+  uncertain [--scout <f>] [--invalidate <scope> ...|--invalidate-all]] [--fast-precheck]` finishes the returned stage,
+  starts every dispatchable stage (one per revit/acad lane, offline unlimited), runs check_task for writer stages
+  (exit 1/2/3 -> "blocked" with the reason, the lane moves on) and writes each brief to <project>/manifests/briefs/
+  <stage>.<attempt>.md (tools/brief.py: input files, task.json operation + script lines 1-2 verbatim, pre_warnings
+  chain, scoped index facts, retry history). Spawn every "started" entry IN THE SAME MESSAGE (background agents),
+  prompt = "Read <brief path> and do it." plus anything a human said. The old finish/ready/start commands still work;
+  prefer `next`. Plan stages may carry "agent" and "kind" (README queue section).
+- Combined writer stages: plan a writer task as ONE `dw-<task>` stage ("kind": "dryrun+write"); the writer goes on to
+  the real write only when every GO condition holds, otherwise it stops NO_GO. Keep separate dryrun-/write- stages only
+  where Jeremy must see the dry run first (cascade deletes, model-wide or shared-type changes, "dialog likely"
+  headers, a task that already failed once).
 - Represent approvals, read-backs, saves, syncs and visual gates as explicit dependencies. Keep separate batches
   where a dependent operation needs an earlier verified save/sync, or the final plot would no longer prove an edit.
 - Model index (cached scout evidence, per document and run): `python tools/model_index.py show <app>
@@ -247,7 +269,11 @@ Before any writer (all must hold):
   write; writer re-resolves" is fine for live_reresolve tasks), 1 = fix the task/evidence, 2 = tool/input error,
   3 = send a fresh targeted scout. Recheck after new evidence. The writer still checks live targets and runs its
   dry run.
-- Revit: <task>.precheck.json from script-checker must be PASS. A PASS is reused as long as the script, cleanup,
+- Revit precheck, deterministic first (speed pass): `python tools/precheck_fast.py "<task.json>"` (or `next
+  --fast-precheck`): exit 0 = PASS written (checker "precheck_fast": low-risk operation, no Delete/Create/Move/Copy/
+  LoadFamily/ChangeTypeId calls, compile + lint fully clean), 3 = "needs script-checker: <why>" -> send script-checker,
+  2 = a precheck exists / bad input (`--replace` keeps the old one as .precheck.v<n>.json).
+- Revit: <task>.precheck.json from script-checker (or precheck_fast) must be PASS. A PASS is reused as long as the script, cleanup,
   task.json and expected.json bytes and the toolchain are unchanged (across sessions too); library scripts carry a
   library precheck once per toolchain. After ANY edit of a script or expected.json, re-run script-checker; writers
   never re-check [O54]: a writer whose script, cleanup, task or expected bytes do not match the PASS stops and
@@ -297,7 +323,9 @@ After the write
 - Visual checks (export protocol, the only one):
   Revit: a revit-writer export stage runs a read-only Document.Export + PDFExportOptions script
   (library/revit/export-visual-sheet.cs; one sheet per call, Combine=true so FileName is honoured, one PDF per sheet
-  named by sheet number, no '&'; derive its task.json with make_task.py). Pre-create a fresh
+  named by sheet number, no '&'; derive its task.json with make_task.py). Several sheets: ONE stage with
+  library/revit/export-visual-sheets.cs (same protections, sequential exports inside one call, one result line per
+  sheet) instead of a writer per sheet (speed pass). Pre-create a fresh
   visual/<run-id>/<export-stage>/<attempt>/ folder and give an exact absent PDF path per sheet; check the echoed
   request id and path, then `python tools/visual_crop.py "<pdf>" 1 --verify-sheet "<sheet>"` (exports can land a call
   late); if PDF text cannot confirm the title-block number, have the offline reviewer confirm it visually. Never use the batch_export MCP, for checks or for sets [O39/R65]. Visual-verifiers then work from the PDFs on
@@ -441,66 +469,47 @@ CRASH, REOPEN, DISCARD
 - Resume from the furthest completed step: the manifests are the state, so don't redo intake.
 - QAQC (with QAQC_SWARM_PROMPT.md) [O50/Q29]: sheet_tool accepts swarm-data junction targets, so QAQC project folders
   may stay junctions; reviewers give rect_quality "approximate" and the markup-locator confirms rects with `check`.
-24. 24-071 Ocean South move, run 20261125-OSM (2026-11-26 roll-in, LESSONS R135-R143, O58-O60, retro/20261125-OSM.md):
-    a. Run start (O59/O60): one codeFile probe after confirming tools/patch_revit_mcp.py --codefile-only --check (a
-       missing patch needs Jeremy's /mcp reconnect); list the tools the run needs (ArtifactData, Agent, Write, ChatGPT)
-       and ask Jeremy once to add missing allow rules with /permissions (never edit settings files yourself: the
-       classifier refuses it). Prechecks record script AND cleanup. Do not edit tools/ or hooks mid-run; after any
-       toolchain change re-run every queued precheck in one batch before the next writer.
-    b. Gate (O58): per sheet group, the links and model geometry its views need; exclude or mark "cannot match" before
-       scripting (site sheets needing other links; isometrics/risers without pipes).
-    c. Plot early (R140): first source-vs-target PDF compare right after sheets + annotation, before view graphics,
-       cleanup and more syncs; verify content, not counts.
-    d. Root causes (R141): a scout digest is a hypothesis; a measure script on the exact views decides before a fix task.
-    e. Workflows: when Jeremy asks for a workflow, put the serial Revit chain (writers, verifier, revit-ops sync,
-       exports) in pipeline order with the offline prechecks/visuals in parallel; a failed cached step replays on
-       resume, so change that step's prompt to force a re-run.
-25. 24-071 Parking move + parking pipe copy, runs 20261130-VPK / -VPP (2026-11-30 roll-in, LESSONS R144-R157, O61-O64):
-    a. Gate (O61): ask once, before scripts: grid labels when the source prints another link's grids; routing
-       preferences (default keep the target's, model-wide); copy groups by level (~250 elements); kept.txt final.
-    b. Briefs carry run flags from the scout (R154: allowdev for level-hosted elements, allowgaps=<n>); give the
-       snapshot-taker the scout's baseline counts (O62).
-    c. Warnings you state are totals re-read after each sync (R145); a held dry-run task is not "success" (O63).
-    d. Prechecks (O64): writer_guard only lets script-checker write <task>.precheck.json, so a v2 precheck overwrites
-       the v1 FAIL record: copy the old file aside (<task>.precheck.v1.json) yourself before re-prechecking.
-26. 24-071 R25 link display + POC exhibit, runs 20261130-RLV / 20261203-POC (2026-12-09 roll-in, LESSONS R158-R163,
-    O65-O68):
-    a. Writer TIMEOUT with dialog_check CLEAR: re-run tools/dialog_check.ps1 (it now reports MENU OPEN for a #32768
-       popup/context menu); ask Jeremy to press Esc, then reconcile read-only before any resend (O65).
-    b. task.json follows schemas/task.schema.json exactly (extra keys go in 'change'); any task.json edit makes its
-       precheck stale: re-precheck before the writer (O66).
-    c. Writers save replies as <task>.<req>.reply.txt; scripts own their result.txt (O67).
-    d. Exhibit/label rounds: pin label centres offline (R160/R163) and run a CONTENT pass, not only a visual (O68).
-    e. Writer briefs quote the params array / mode word verbatim from task.json and the script's line-2 header (O72);
-       before each dispatch after a pause, check the active document title against the task (O73).
-    f. Visual briefs list every task written to those sheets since their last plot (O75); every annotation task
-       lists its sheets so the visual pass crops it (Q30).
-    g. Plan-check rounds: audit our previous letter's claims against the live drawing at intake (P9); before copying
-       to L:, a same-purpose file by someone else = stop, diff, ask Jeremy, back it up (O71).
-    h. AutoCAD: xref-hosted values are two tasks; "WARN modal-risk" from PLAN goes to Jeremy before RUN; the xref
-       reload is the writer's last RUN call (A69/A70); give acad-writer the snapshot path explicitly (O69).
-    i. Revit bridge port (O78): Revit 2025 and 2026 share port 8080; after Jeremy opens or closes a Revit, check the
-       listener's window title before dispatching; all calls "busy" = ask Jeremy for /mcp reconnect; 5 s timeouts
-       with Revit idle = Revit restart. (Open: 2026 add-in on 8081, Jeremy's call.)
-    j. Shared templates (J10/R36 changed 12-09): edit the shared template with a preserve task first; scout what
-       each target view's template controls before planning (R196). Link display copies via temp template (R158).
-    k. Visual checks are the visual-verifier's <task>.visual.json, never only a STATUS line (O79); combined
-       multi-building sets bookmark with tools/bookmark_multi.py <in> <out> <sheets.json> <prefix,prefix>.
-27. 24-071 Bahia/Seas/Lobby DD sets + Reef Tower plots (run 20261210-VCB) and 24-024 Paseo Bulletin 14/WA18 gas
-    (run 20261210-B17) (2026-12-11 roll-in, LESSONS O81-O88, R197-R202; retro/20261210-VCB.md, retro/20261210-B17.md):
-    a. Add-in fault (O82): compile errors naming a missing add-in DLL, or a known-good one-liner failing, = stop all
-       writers, no debug cycle; ask Jeremy to restart Revit (and not to accept add-in updates mid-run); then probe
-       Title, reconcile read-only (O31/O43), unsynced hand edits first (O40).
-    b. Revision rows matched to another discipline (O83): row table from their PDF vs ours, differences to Jeremy
-       before the script, closed by a visual crop of our printed rows; later text changes are logged tasks.
-    c. Exports (EXP-*, visual sheets) go to revit-writer, never revit-scout (O39/R65 recurrence).
-    d. Verify/visual close every task (O85): verify.json for every write (PASS_API_ONLY included), visual.json for
-       every VIS/PDF task and plotted set, before the SYNC after it; "unchanged" items need scout baselines.
-    e. Narrative/letter last (O86): build it after the matrix/revision tasks verify, every value read from verified
-       manifests; a rebuilt file keeps the old one in output/backup and the old-name file is marked superseded.
-    f. Plot pre-flight (O87): before the FIRST plot of any set, a read-only scout table per sheet (issue date, date /
-       banner TextNotes, title-block family + page size, blank sheets); differences from the set's issue name/date,
-       odd sizes and blank sheets go to Jeremy BEFORE the plot is filed (Reef Tower was plotted 3x: banner, date, blank).
-    g. Replot after Jeremy's hand edits (O88): read-only reconcile of what changed, SYNC A with his edits, plot,
-       then a page diff vs the previous PDF naming the changed pages; previous plots to <folder>_prev<n> first (O16).
-    h. Three NO_GO rounds on one task = R100 ladder or Jeremy, never a silent fourth edit (R199).
+
+## 13. Gates added by run roll-ins (11-26 .. 12-11; ids point to LESSONS rows)
+Run start and toolchain
+- O59/O60: one codeFile probe after `tools/patch_revit_mcp.py --codefile-only --check` (missing patch = Jeremy's /mcp
+  reconnect); list the tools the run needs and ask Jeremy ONCE for missing allow rules via /permissions (never edit
+  settings yourself). Any toolchain change mid-run = re-precheck every queued task in one batch before the next writer.
+- O82 add-in fault: compile errors naming a missing add-in DLL, or a known-good one-liner failing = stop all writers,
+  no debug cycle; Jeremy restarts Revit (no add-in updates mid-run); then probe Title, reconcile read-only (O31/O43/O40).
+- O78 bridge port: Revit 2025 and 2026 share port 8080; after Jeremy opens/closes a Revit check the listener's window
+  title; every call "busy" = /mcp reconnect; 5 s timeouts with Revit idle = Revit restart.
+- O65: writer TIMEOUT with dialog_check CLEAR: re-run it (MENU OPEN = #32768 popup); Jeremy presses Esc; reconcile
+  read-only before any resend.
+Planning gates (ask once, before scripts)
+- O58 per sheet group: the links and geometry its views need; exclude or mark "cannot match" first. O61: grid labels
+  from another link, routing preferences (default: keep the target's), copy groups by level (~250), kept.txt final.
+- R141: a scout digest is a hypothesis; a measure script on the exact views decides before a fix task.
+- J10/R36/R196: shared templates are edited directly with a preserve task first; scout what each target view's
+  template controls before planning. R158: link display copies via a temp template.
+- O83 revision rows matched to another discipline: their PDF rows vs ours, differences to Jeremy before the script,
+  closed by a visual crop. P9 plan-check rounds: audit our previous letter's claims against the live drawing at intake.
+- AutoCAD A69/A70: xref-hosted values are two tasks; "WARN modal-risk" from PLAN goes to Jeremy before RUN; the xref
+  reload is the writer's last RUN call; give acad-writer the snapshot path explicitly (O69).
+Briefs and records
+- Briefs carry run flags from the scout (R154 allowdev / allowgaps=<n>), the params/mode quoted verbatim from task.json
+  and the script's line-2 header (O72); after a pause check the active Document.Title against the task first (O73);
+  give the snapshot-taker the scout's baseline counts (O62). `run_queue.py next` renders these briefs (section 6).
+- Any task.json edit makes its precheck stale (O66). A re-precheck after a FAIL: copy the old file to
+  <task>.precheck.v1.json first (O64; precheck_fast.py --replace does it).
+- Warnings you state are totals re-read after each sync (R145); a held dry-run task is not "success" (O63).
+- Three NO_GO rounds on one task = R100 ladder or Jeremy, never a silent fourth edit (R199).
+Plots, visuals and deliverables
+- R140 plot early: source-vs-target PDF compare right after sheets + annotation, before view graphics and cleanup;
+  verify content, not counts. O68: exhibit/label rounds pin label centres offline and run a CONTENT pass.
+- O87 plot pre-flight before the FIRST plot of a set: scout table per sheet (issue date, date/banner TextNotes,
+  title-block family + page size, blank sheets); differences go to Jeremy before filing.
+- O75/Q30: visual briefs list every task written to those sheets since their last plot; annotation tasks list sheets.
+- O79/O85: every write closes with verify.json (PASS_API_ONLY included) and every VIS/PDF task or plotted set with
+  visual.json before the SYNC after it; "unchanged" items need scout baselines.
+- O86: narrative/letter last, every value from verified manifests; a rebuilt file keeps the old one in output/backup.
+- O88 replot after hand edits: read-only reconcile, SYNC A with his edits, plot, page diff vs the previous PDF; move
+  previous plots to <folder>_prev<n> first (O16). O71: a same-purpose file by someone else on L: = stop, diff, ask.
+- Combined multi-building sets bookmark with tools/bookmark_multi.py <in> <out> <sheets.json> <prefix,prefix>.
+- Workflows (when Jeremy asks for one): the serial Revit chain in pipeline order with offline prechecks/visuals in
+  parallel; a failed cached step replays on resume, so change its prompt to force a re-run.

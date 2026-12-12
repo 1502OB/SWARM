@@ -1,0 +1,14 @@
+{"run_id": "synthetic", "task_id": "SYN-PRB-T1", "items": [
+ {"id": "E1", "check": "explicit exists", "expected_value": true, "probe": {"kind": "exists", "ids": [123456, 234567], "expect": true}},
+ {"id": "E2", "check": "explicit prop with tolerance", "expected_value": 4.0, "probe": {"kind": "prop", "target": {"id": 123456}, "name": "Diameter", "expect": 4.0, "tol": 0.01}},
+ {"id": "E3", "check": "explicit prop contains", "expected_value": "SAN", "probe": {"kind": "prop", "target": {"sheet": "P2.01"}, "name": "Sheet Name", "op": "contains", "expect": "PLUMBING \"A\" \\ B"}},
+ {"id": "E4", "check": "explicit text", "expected_value": "x", "probe": {"kind": "text", "id": 345678, "equals": "LINE 1\nLINE 2", "starts": "LINE", "ends": "2"}},
+ {"id": "E5", "check": "explicit count_owned by category and text", "expected_value": 1, "probe": {"kind": "count_owned", "view": 456789, "cat": "TextNotes", "text": "NOTE", "expect": 1}},
+ {"id": "E6", "check": "explicit tags per host", "expected_value": 1, "probe": {"kind": "tags", "hosts": [123456, 234567], "view": 456789, "expect": 1}},
+ {"id": "E7", "check": "explicit location", "expected_value": [1, 2], "probe": {"kind": "location", "id": 345678, "expect": [1.5, 2.25], "tol": 0.05}},
+ {"id": "E8", "check": "explicit count_named type in family", "expected_value": 1, "probe": {"kind": "count_named", "cls": "FamilySymbol", "name": "BP-1", "family": "Booster", "expect": 1}},
+ {"id": "E9", "check": "explicit cat_hidden", "expected_value": false, "probe": {"kind": "cat_hidden", "view": 456789, "cat": "OST_Sprinklers", "expect": false}},
+ {"id": "E10", "check": "explicit project info", "expected_value": "X", "probe": {"kind": "prop", "target": {"projinfo": true}, "name": "Status", "expect": "PLAN CHECK"}},
+ {"id": "M1", "check": "Run return starts with done=3 skipped=0 failed=0", "expected_value": {"done": 3, "failed": 0}},
+ {"id": "M2", "check": "Bad explicit kind is manual", "expected_value": 1, "probe": {"kind": "nope"}}
+]}

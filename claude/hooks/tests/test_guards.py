@@ -188,6 +188,12 @@ run(BG, ["acad-ops"], "Bash", {"command": f'python {SW}/tools/merge_ops.py {SW}/
     ALLOW, "acad-ops: merge_ops")
 run(BG, ["acad-ops"], "Bash", {"command": f'python {SW}/tools/acad_dsd.py a b c d'}, BLOCK, "acad-ops: acad_dsd")
 run(BG, ["swarm-validate"], "Bash", {"command": f'python {SW}/tools/merge_ops.py a'}, BLOCK, "swarm-validate: merge_ops")
+run(BG, ["verifier"], "Bash", {"command": f'python {SW}/tools/verify_probe.py {SW}/x/m/T.expected.json --out {SW}/x/m/T.probe.cs'},
+    ALLOW, "verifier: verify_probe (2026-12-11)")
+run(BG, ["verifier"], "Bash", {"command": f'python {SW}/validate.py a b'}, ALLOW, "verifier: validate")
+run(BG, ["verifier"], "Bash", {"command": f'python {SW}/tools/merge_ops.py a'}, BLOCK, "verifier: merge_ops")
+run(BG, ["swarm-validate"], "Bash", {"command": f'python {SW}/tools/verify_probe.py a --out b'}, BLOCK,
+    "swarm-validate: no verify_probe for writers")
 
 # ---- writer_guard scripter / script-debugger Write|Edit (Jeremy D1, 2026-11-09) ----
 MANS = f"{SW}/22-022 Carmel PCH Apartments (Long Beach, CA)/manifests"
@@ -197,7 +203,9 @@ run(WG, ["scripter"], "Edit", {"file_path": f"{SW}/scripts/M18-R3-T15.v2.lsp".re
     "scripter: Edit scripts\\X.lsp (backslashes)")
 run(WG, ["scripter"], "Edit", {"file_path": f"{SW}/build/gen_agents.py"}, BLOCK, "scripter: Edit build/gen_agents.py")
 run(WG, ["scripter"], "Edit", {"file_path": f"{SW}/scripts/../build/gen_agents.lsp"}, BLOCK, "scripter: Edit via ..")
-run(WG, ["scripter"], "Edit", {"file_path": f"{SW}/scripts/M18-T1.cs"}, BLOCK, "scripter: Edit a .cs (Write it instead)")
+run(WG, ["scripter"], "Edit", {"file_path": f"{SW}/scripts/M18-T1.cs"}, ALLOW, "scripter: Edit a .cs (2026-12-11)")
+run(WG, ["scripter"], "Edit", {"file_path": f"{SW}/library/revit/scout-doc.cs"}, BLOCK, "scripter: Edit a library .cs")
+run(WG, ["script-checker"], "Edit", {"file_path": f"{SW}/scripts/M18-T1.cs"}, BLOCK, "checker: never edits a .cs")
 run(WG, ["scripter"], "Edit", {"file_path": f"{SW}/library/acad/swarm_lib.lsp"}, BLOCK, "scripter: Edit the shared library")
 run(WG, ["scripter"], "Edit", {"file_path": f"{MANS}/C22-R8-T1.expected.json"}, ALLOW, "scripter: Edit own expected.json")
 run(WG, ["scripter"], "Edit", {"file_path": f"{MANS}/C22-R8-T1.write.json"}, BLOCK, "scripter: Edit the writer's write.json")

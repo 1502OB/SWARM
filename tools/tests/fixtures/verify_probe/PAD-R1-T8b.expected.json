@@ -1,0 +1,16 @@
+{
+ "run_id": "20261116-1729",
+ "task_id": "PAD-R1-T8b",
+ "items": [
+  {
+   "id": "I1",
+   "check": "No ScheduleSheetInstance of schedule 2042054 on sheet P0.0 (PAD doc via Application.Documents)",
+   "expected_value": 0
+  },
+  {
+   "id": "I2",
+   "check": "Schedule 2042054 still exists in the PAD model (unplaced)",
+   "expected_value": true
+  }
+ ]
+}

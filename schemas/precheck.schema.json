@@ -217,6 +217,11 @@
         }
       }
     },
+    "checker": {
+      "type": "string",
+      "enum": ["script-checker", "precheck_fast"],
+      "description": "2026-12-11: who wrote the PASS; absent = script-checker. precheck_fast = tools/precheck_fast.py (deterministic gate, low-risk tasks only)"
+    },
     "library": {
       "type": "boolean",
       "description": "2026-11-25: library precheck (swarm/library/ script; matches on script sha + toolchain only)"

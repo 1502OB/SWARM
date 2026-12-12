@@ -18,7 +18,9 @@
         "properties": {
           "id": {"type": "string", "minLength": 1},
           "check": {"type": "string", "minLength": 1},
-          "expected_value": {}
+          "expected_value": {},
+          "probe": {"type": "object", "required": ["kind"],
+                    "description": "2026-12-11: optional machine check for tools/verify_probe.py (kinds: exists, prop, text, count_named, count_owned, cat_hidden, tags, location, multi; see its header)"}
         }
       }
     }

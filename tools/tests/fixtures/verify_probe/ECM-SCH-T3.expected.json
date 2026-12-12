@@ -1,0 +1,17 @@
+{"run_id":"20261117-ECM","task_id":"ECM-SCH-T3","items":[
+{"id":"I1","check":"Return/run.txt first line done= skipped= failed=; failed must be 0. Dry run first (parameters [\"dryrun\"]) lists planned edits.","expected_value":{"failed":0}},
+{"id":"I2","check":"P003 fixture schedule 15445698: RD-1 row W column cell (was 4\") read via GetTableData().GetSectionData(Header).GetCellText","expected_value":"4\" / 6\""},
+{"id":"I3","check":"15445698 RD-1 remarks cell (fragment 'ROOF DRAIN AND OVERFLOW ASSEMBLY WITH SEPARATE')","expected_value":"ROOF DRAIN AND OVERFLOW ASSEMBLY WITH SEPARATE PRIMARY (SD) AND OVERFLOW (OD) NO-HUB OUTLETS: 6\" SD AND 6\" OD AT ROOF AREAS A AND B, 4\" SD AND 4\" OD ELSEWHERE. SIZED AT 2 IN/HR PER CPC TABLES 1103.1 AND 1103.2. SEE P110 AND P120 FOR LOCATIONS."},
+{"id":"I4","check":"15445698 Fixt. ID cell previously FCO (Watts CO-200-S)","expected_value":"FCO-1"},
+{"id":"I5","check":"15445698 Fixt. ID cell previously GCO (Watts CO-200-SX)","expected_value":"GCO-1"},
+{"id":"I6","check":"15445698 GCO remarks (fragment 'CO-200-SX EPOXY COATED CAST IRON')","expected_value":"WATTS DRAINAGE CO-200-SX EPOXY COATED CAST IRON GRADE CLEANOUT WITH 5\"X5\" SQUARE ADJUSTABLE GASKETED HEAVY DUTY NICKEL BRONZE TOP, REMOVABLE GAS TIGHT GASKETED BRASS CLEANOUT PLUG AND NO-HUB (STANDARD) OUTLET. SET IN CONCRETE PAD AT GRADE."},
+{"id":"I7","check":"15445698 row with Fixt. ID VTR-1 (unused on plans) deleted; no cell equal to VTR-1 remains","expected_value":"absent"},
+{"id":"I8","check":"Abbreviation parts 15445728..15445792: row GV meaning cell","expected_value":"GATE VALVE; GREASE VENT (ON DWV PLANS)"},
+{"id":"I9","check":"Abbreviation parts 15445728..15445824: a row GVTR | GREASE VENT THROUGH ROOF exists (appended to the shortest abbreviation part; one occurrence)","expected_value":{"abbr":"GVTR","meaning":"GREASE VENT THROUGH ROOF","count":1}},
+{"id":"I10","check":"Abbreviation parts: DSN row meaning cell","expected_value":"DOWNSPOUT NOZZLE (OVERFLOW); SCHEDULED AS DN-1"},
+{"id":"I11","check":"Valve-Equip 15445366: rows deleted (no cell contains these fragments): 'ISOLATION ON LARGER DOMESTIC WATER', 'BMS-CONTROLLED ISOLATION', 'AUTOMATIC SHUTOFF AT FIXTURES', 'THROTTLING / BALANCING SERVICE', 'HOT WATER RECIRCULATION LOOP BALANCING', 'EXPANSION TANK (THERMAL)', 'AIR VENT - AUTOMATIC (AAV)', 'WATER HEATER INLET/OUTLET'","expected_value":{"remaining_matches":0,"rows_deleted":8}},
+{"id":"I12","check":"15445366 CHECK VALVE application cell (was 'BACKFLOW PREVENTION AT PUMPS, WATER HEATERS, RISERS')","expected_value":"WHERE SHOWN ON PLANS"},
+{"id":"I13","check":"15445366 PRESSURE GAUGE application cell (was 'PUMP SUCTION/DISCHARGE, PRV UP/DOWNSTREAM, HW LOOP')","expected_value":"PRV UPSTREAM/DOWNSTREAM"},
+{"id":"I14","check":"Not edited by instruction: DN-1 remarks unchanged; P120 roof area labels not touched (not a schedule edit)","expected_value":"unchanged"},
+{"id":"I15","check":"Idempotency: re-run dry run reports every edit as 'already in target state' or 'not found'; planned edits 0","expected_value":{"done":0}}
+]}

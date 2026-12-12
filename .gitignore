@@ -60,3 +60,6 @@ build/tb_loaded.txt
 # ---- Hooks/skills mirror (build/sync_claude.py): page renders stay local, regenerated from L: PDFs ----
 claude/skills/plumbing-code/**/*.png
 claude/hooks/__pycache__/
+
+# revit_cs_check --emit-file combined prelude scripts (2026-12-11)
+.emit/

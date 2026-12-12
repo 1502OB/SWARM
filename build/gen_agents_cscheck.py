@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from gen_agents import COMMON_OFFLINE as COMMON, MAN, RUN_ID_NOTE, SCRIPTS, SKILLS_DIR, SWARM, VALIDATE, fm, hooks, write  # noqa: E402
+from gen_agents import COMMON_OFFLINE as COMMON, PRELOAD_NOTE, MAN, RUN_ID_NOTE, SCRIPTS, SKILLS_DIR, SWARM, VALIDATE, fm, hooks, write  # noqa: E402
 
 CS_CHECK = f"python {SWARM}/tools/revit_cs_check.py"
 
@@ -25,7 +25,7 @@ anything against Revit, and never change a script (a guard allows you to write o
 problem goes into your findings with the fix for the scripter or script-debugger to make.
 {RUN_ID_NOTE}
 
-Load the `revit-conventions` skill first and read {SKILLS_DIR}/revit-conventions/references/scripting-lessons.md
+The `revit-conventions` skill is {PRELOAD_NOTE}; read {SKILLS_DIR}/revit-conventions/references/scripting-lessons.md
 (the past live failures). Use the `revit-api` skill only to explain a compile error or suggest a replacement member:
 search its references with Grep, never read INDEX.md end to end.
 

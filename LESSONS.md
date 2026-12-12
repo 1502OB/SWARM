@@ -933,3 +933,16 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 - Open: make_task.py (O77), export-visual-sheet.cs sheet list (Jeremy's test), O74 pdf_set_check.py, O76, O78 port 8081,
   R194; KRD (26034, paused) has no retro yet.
 - Files: build/lessons_2026-12-11.py; backup build/backup_2026-12-11/.
+
+## 2026-12-11 speed pass (Jeremy: "do all"; speed over tokens; measured with tools/perf_report.py)
+- O89 Bridge calls are ~5-15% of active run time; the rest is agent and orchestrator generation and handoffs (PSD:
+  6 min median gap between a stage finishing and its successor starting; orchestrator 500-1,950 Opus turns at
+  200-500k context; scripter-revit median 134k output tokens; script-checker 372 runs, 92% PASS).
+- O90 Speed levers built in: orchestrator fast mode; per-agent `effort:` and `skills:` preload (build/gen_agents.py
+  EFFORT/PRELOAD); `run_queue.py next` + tools/brief.py briefs; combined `dw-` dryrun+write stages;
+  tools/precheck_fast.py before script-checker; Edit allowed on scripts/*.cs (writer_guard); shared Revit prelude
+  (`// @prelude swarm`, library/revit/swarm_prelude.cs, -31% on the demo); 11 library probes + tools/verify_probe.py
+  + expected.json "probe" objects; export-visual-sheets.cs; context hygiene (/clear at phase boundaries, no PNG reads).
+- Rolled into: all agents (effort/skills), scripter-revit/acad, script-debugger, revit-writer, revit-scout, verifier
+  (new "verifier" Bash profile), MARKUP_SWARM_PROMPT sections 1, 2, 6, 7 and section 13 (old 24-27 condensed).
+- Open: first live run of a prelude script, a dw- stage and verify_probe; compare `perf_report.py runs` before/after.
