@@ -1,4 +1,4 @@
-// ===== swarm prelude v1 (library/revit/swarm_prelude.cs; opt in with the line "// @prelude swarm", see PRELUDE.md) =====
+// ===== swarm prelude v2 (library/revit/swarm_prelude.cs; opt in with the line "// @prelude swarm", see PRELUDE.md) =====
 // NOT a script: tools/revit_cs_check.py inserts these statements after a script's header comments for compile, lint and
 // --emit-file. Every name starts with sw (values) or Sw (functions). Call SwInit first; return through SwResult/SwNoGo/SwFail/SwFailEx.
 //   swMode / swDry / swReq / swFlags   parameters[0] lower-case ("dryrun" default; "write"|"run" = real, anything else is dry) /
@@ -11,9 +11,10 @@
 //   SwNorm(s) / SwCut(s, n)            whitespace collapsed, trimmed, upper-case / capped to n chars with "..."
 //   SwJ(s) / SwQ(s)                    JSON-escaped text / quoted JSON string
 //   SwIds(ids, cap)                    "[1,2,3]" from ElementIds or numbers (cap 0 = all)
+//   SwIdList(kind, ids)                records a full id list (e.g. "created", "changed", "deleted") for <outBase>.ids.txt only
 //   SwProgress(s)                      appends "<utc> <s>" to <outBase>.progress.txt (survives a dialog / timeout, R126)
 //   SwLog(s) / SwDetail(s)             full-log line (.log.txt only) / capped detail of the return (and the log)
-//   SwCleanup(token)                   adds a cleanup_params token (return line 4, full list in .log.txt)
+//   SwCleanup(token)                   adds a cleanup_params token (return line 4, capped; full list in .ids.txt and .log.txt)
 //   SwWriteOut(suffix, text)           writes <outBase><suffix> (e.g. ".restore.json"); null or the error text
 //   SwBorrowed(ids)                    "id by owner" for each id OwnedByOtherUser or unreadable (R42); empty when not workshared
 //   SwFailuresOn() / SwFailuresOff()   FailuresProcessing capture: swFailErr, swFailWarn, swFailTxt; errors -> ProceedWithRollBack
@@ -30,7 +31,9 @@
 //   swTxLine                           "commit: <status> failureTotal=<n> err=<e> warn=<w> rollback=<status>" of the last SwTx/SwGroup
 //   SwResult(head, done, skipped, failed, detail)  the return (<= 2300 chars): 1 "done= skipped= failed= req=<req> <task> <MODE>",
 //                                      2 head (GO/NO_GO/...), 3 meta (dlg/commit/failures), 4 "cleanup_params: ..." if any, capped
-//                                      detail, last line "done= skipped= failed=". Writes .result.txt (O67: the script owns it)
+//                                      then "ids_file: <abs path>" (O95), capped detail, last line "done= skipped= failed=".
+//                                      Writes .ids.txt FIRST (uncapped: head, cleanup_params, SwIdList lists, every detail
+//                                      line; read it, not the capped return), then .result.txt (O67: the script owns it)
 //                                      and .log.txt. A head starting "DRYRUN GO"/"GO" becomes NO_GO (done=0, failed>=1) when an
 //                                      unknown dialog, a failure error or a warning (without flag allowwarn) was captured (R134).
 //   SwNoGo(why, failed) / SwFail(msg) / SwFailEx(ex)  "NO_GO <task>: why" / "FAILED <task> @<stage>: msg" returns (failed=1)
@@ -41,7 +44,7 @@ bool swDry = swMode != "write" && swMode != "run";
 string swReq = (parameters != null && parameters.Length > 1 && parameters[1] != null && parameters[1].ToString().Trim() != "") ? parameters[1].ToString().Trim() : "-";
 string swFlags = (parameters != null && parameters.Length > 2 && parameters[2] != null) ? parameters[2].ToString().Trim().ToLowerInvariant() : "";
 string swTask = "", swOutBase = null, swStage = "init", swTxLine = "";
-var swLogL = new List<string>(); var swDetailL = new List<string>(); var swClean = new List<string>();
+var swLogL = new List<string>(); var swDetailL = new List<string>(); var swClean = new List<string>(); var swIdL = new List<string>();
 var swFailTxt = new List<string>(); int swFailErr = 0, swFailWarn = 0; bool swFailOn = false;
 var swDlgUnknown = new List<string>(); var swDlgSeen = new List<string>(); int swDlgAutoOk = 0; bool swDlgOn = false;
 string[] swDlgOk = new string[0];
@@ -73,6 +76,11 @@ void SwProgress(string swS)
 void SwLog(string swS) { swLogL.Add(swS ?? ""); }
 void SwDetail(string swS) { swDetailL.Add(swS ?? ""); swLogL.Add("DETAIL " + (swS ?? "")); }
 void SwCleanup(string swS) { swClean.Add(swS ?? ""); }
+void SwIdList(string swKind, System.Collections.IEnumerable swIds)
+{
+    int swN = 0; if (swIds != null) foreach (object swO in swIds) swN++;
+    swIdL.Add((swKind ?? "ids").Replace("\r", " ").Replace("\n", " ") + " n=" + swN + " " + SwIds(swIds, 0));
+}
 void SwStage(string swS) { swStage = swS ?? ""; SwProgress("STARTED " + swStage); }
 string SwWriteOut(string swSuffix, string swText)
 {
@@ -160,12 +168,29 @@ string SwResult(string swHead, int swDone, int swSkipped, int swFailed, string s
         if (swWhy != null) { swHead = "NO_GO " + swTask + " " + swWhy + " | " + swHead; swDone = 0; swFailed = Math.Max(swFailed, 1); }
     }
     string swCounts = "done=" + swDone + " skipped=" + swSkipped + " failed=" + swFailed;
+    string swIdsLine = "";
+    if (swOutBase != null)
+    {
+        string swIdsPath = swOutBase + ".ids.txt";
+        try { swIdsPath = System.IO.Path.GetFullPath(swIdsPath); } catch (Exception) { }
+        try
+        {
+            System.IO.File.WriteAllText(swIdsPath, "req=" + swReq + " task=" + swTask + " mode=" + (swDry ? "DRYRUN" : swMode.ToUpperInvariant())
+                + " utc=" + DateTime.UtcNow.ToString("o") + "\n" + swCounts + "\nhead: " + swHead
+                + "\n---- cleanup_params (" + swClean.Count + ")\n" + string.Join(",", swClean)
+                + "\n---- ids (" + swIdL.Count + " lists)\n" + string.Join("\n", swIdL)
+                + "\n---- detail\n" + (swDet ?? "") + (swDetailL.Count > 0 ? ((swDet ?? "") == "" ? "" : "\n") + string.Join("\n", swDetailL) : "")
+                + "\n---- failures (" + swFailTxt.Count + ")\n" + string.Join("\n", swFailTxt) + "\n---- end\n");
+            swIdsLine = "ids_file: " + swIdsPath + "\n";
+        }
+        catch (Exception swE) { swIdsLine = "ids_file: none (" + swE.GetType().Name + ")\n"; }
+    }
     string swMeta = "dlg auto_ok=" + swDlgAutoOk + " unknown=" + swDlgUnknown.Count + " ids=[" + string.Join(",", swDlgSeen) + "]"
         + (swTxLine != "" ? " | " + swTxLine : "") + " | failures err=" + swFailErr + " warn=" + swFailWarn
         + (swFailTxt.Count > 0 ? " (" + string.Join(" | ", swFailTxt.Take(2)) + ")" : "");
     string swTop = swCounts + " req=" + swReq + " " + swTask + " " + (swDry ? "DRYRUN" : swMode.ToUpperInvariant()) + "\n"
         + SwCut(swHead, 600) + "\n" + SwCut(swMeta.Replace("\r", " ").Replace("\n", " "), 400) + "\n"
-        + (swClean.Count > 0 ? SwCut("cleanup_params: " + string.Join(",", swClean), 400) + "\n" : "");
+        + (swClean.Count > 0 ? SwCut("cleanup_params: " + string.Join(",", swClean), 400) + "\n" : "") + swIdsLine;
     string swTail = "\n" + swCounts;
     string swBody = string.Join(" | ", swDetailL);
     if (!string.IsNullOrEmpty(swDet)) swBody = swDet + (swBody == "" ? "" : "\n" + swBody);
@@ -319,4 +344,4 @@ string SwDocGuard(params string[] swParts)
 }
 (string State, string Why) SwTx(string swName, Func<string> swAct, Func<string> swMeasure, Func<string> swReread) => SwRunTx(swName, false, swAct, swMeasure, swReread);
 (string State, string Why) SwGroup(string swName, Func<string> swAct, Func<string> swMeasure, Func<string> swReread) => SwRunTx(swName, true, swAct, swMeasure, swReread);
-// ===== end swarm prelude v1 =====
+// ===== end swarm prelude v2 =====

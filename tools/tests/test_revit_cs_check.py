@@ -570,6 +570,33 @@ def test_prelude_compile_ok_and_line_mapping():
     assert r["status"] == "PASS" and not r["lint"]["errors"], r
 
 
+def test_prelude_writes_ids_file_and_prints_its_path():
+    """O95 (2026-12-14): SwResult writes the uncapped <outBase>.ids.txt and prints `ids_file: <path>` in the return."""
+    shipped = (rc.SWARM / "library" / "revit" / "swarm_prelude.cs").read_text(encoding="utf-8-sig")
+    assert "void SwIdList(string swKind, System.Collections.IEnumerable swIds)" in shipped
+    assert 'string swIdsPath = swOutBase + ".ids.txt";' in shipped and '"ids_file: " + swIdsPath' in shipped
+    assert '"ids_file: none ("' in shipped
+    # the ids file carries the full lists (no SwCut on cleanup params, id lists or detail lines)
+    body = shipped.split('string swIdsPath = swOutBase + ".ids.txt";', 1)[1].split("swIdsLine = \"ids_file: \"", 1)[0]
+    assert "string.Join(\",\", swClean)" in body and "string.Join(\"\\n\", swIdL)" in body
+    assert "string.Join(\"\\n\", swDetailL)" in body and "SwCut" not in body
+    # line 1 of the return is unchanged and the ids_file line follows the optional cleanup_params line
+    assert 'string swTop = swCounts + " req=" + swReq + " " + swTask + " "' in shipped
+    assert 'string.Join(",", swClean), 400) + "\\n" : "") + swIdsLine;' in shipped
+    # still clean for the forbidden-content rules, and a script using SwIdList compiles and lints clean
+    script = PRE_SCRIPT.replace('SwStage("plan");', 'SwStage("plan"); SwIdList("changed", new[] { 1L, 2L }); SwCleanup("c");')
+    pre = rc.prelude_info(script)
+    assert "SwIdList" in pre["combined"] and rc.prelude_content_errors(pre) == []
+    if not have_toolchain():
+        return
+    d = Path(tempfile.mkdtemp(prefix="rcs_ids_"))
+    f = d / "T-PRE.cs"
+    f.write_text(script, encoding="utf-8")
+    r = rc.check([str(f)])[0]
+    assert r["status"] == "PASS" and not r["lint"]["errors"] and not r["compile"]["errors"], r
+    assert r["sha256"] == rc.hashlib.sha256(pre["combined"].encode("utf-8")).hexdigest() and "ids_file: " in pre["combined"]
+
+
 def test_selftest():
     if not have_toolchain():
         return

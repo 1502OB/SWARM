@@ -2,6 +2,8 @@
 
     python tools/run_queue.py <queue.json> init <plan.json> [--project-folder F] [--project-number N]
                                               [--revit-document-id ID] [--acad-document-id ID]
+    python tools/run_queue.py <queue.json> init --from-table <REVISION_PLAN.md> [--dw] [--tasks ID,...]
+                                              [--run-id ID] [--prefix P] [--app revit|acad] [same four overrides]
     python tools/run_queue.py <queue.json> project [same four overrides]   (show / correct the stored project)
     python tools/run_queue.py <queue.json> add <plan.json>
     python tools/run_queue.py <queue.json> ready
@@ -32,6 +34,9 @@ lane, same pointer check as start) + check_task.py for writer stages (exit 1/2/3
 a brief per started stage (tools/brief.py -> <project>/manifests/briefs/<stage>.<attempt>.md). One JSON line:
 {"run_id","finished","started":[{"stage","task","lane","agent","kind"?,"check","brief"}],"blocked":[{...,"reason"}],
 "waiting_on":[{"stage","task","lane","status"}],"human":[{"stage","task"}],"pending":n,"auto_passed"?:[...]}.
+init --from-table (2026-12-14, O94) converts the plan's task table with tools/plan_table.py, writes the plan next to the
+queue (<queue>.from-table.plan.json) and adds the converter summary ("table": skipped rows, unresolved holds) to the
+output; review it like the plan_table.py output.
 fail-cycle counts failures per task (dry-run-driven redesigns too) and prints the next step from DEBUG_LADDER.
 Exit 0 = ok, 2 = input/state error (nothing changed), 4 = fail-cycle says stop and ask Jeremy.
 """
@@ -595,7 +600,14 @@ def main(argv=None):
     for command in ("init", "project"):
         sub = commands.add_parser(command)
         if command == "init":
-            sub.add_argument("plan", type=Path)
+            sub.add_argument("plan", type=Path, nargs="?")
+            sub.add_argument("--from-table", type=Path, metavar="REVISION_PLAN.md",
+                             help="build the plan from the plan's task table (tools/plan_table.py)")
+            sub.add_argument("--dw", action="store_true", help="--from-table: one dw- stage per writer task")
+            sub.add_argument("--tasks", help="--from-table: comma list of task ids to queue")
+            sub.add_argument("--run-id", help="--from-table: run id when the plan's header has none")
+            sub.add_argument("--prefix", help="--from-table: prefix for short task ids (T1 -> <prefix>T1)")
+            sub.add_argument("--app", choices=sorted(BRIDGES), help="--from-table: app for rows naming no writer")
         for field in PROJECT_FIELDS:
             sub.add_argument("--" + field.replace("_", "-"), dest=field)
     commands.add_parser("add").add_argument("plan", type=Path)
@@ -637,7 +649,20 @@ def main(argv=None):
         if args.command == "init":
             if args.queue.exists():
                 raise ValueError("queue already exists; use the existing state to resume")
-            queue = new_queue(load_json(args.plan), now)
+            if (args.plan is None) == (args.from_table is None):
+                raise ValueError("init needs exactly one of <plan.json> or --from-table <REVISION_PLAN.md>")
+            table = None
+            if args.from_table:
+                import plan_table
+                plan, table = plan_table.convert(args.from_table, args.dw,
+                                                 args.tasks.split(",") if args.tasks else None, args.run_id,
+                                                 args.prefix, args.app)
+                plan_path = args.queue.with_name(args.queue.name.removesuffix(".json") + ".from-table.plan.json")
+                save_json(plan_path, plan)
+                table["plan"] = plan_path.as_posix()
+            else:
+                plan = load_json(args.plan)
+            queue = new_queue(plan, now)
             project, pointer = project_from_pointer({field: getattr(args, field) for field in PROJECT_FIELDS})
             queue["project"] = project
             warnings = []
@@ -654,6 +679,8 @@ def main(argv=None):
             result = {"run_id": queue["run_id"], "stages": len(queue["stages"]), "project": project}
             if warnings:
                 result["warnings"] = warnings
+            if table is not None:
+                result["table"] = table
         else:
             queue = load_json(args.queue)
             if args.command == "ready":

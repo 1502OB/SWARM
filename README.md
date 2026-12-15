@@ -135,6 +135,24 @@ compile + lint + gotcha gate for low-risk Revit tasks; rule in its header). A PA
 script-checker's exact format (plus `"checker": "precheck_fast"`), finishes the stage at once (`auto_passed`) and its
 dependents start in the same call; otherwise the stage starts for script-checker with `fast_precheck` = the reason.
 
+### Queue from the plan's task table (2026-12-14, O94)
+
+`python tools/plan_table.py <REVISION_PLAN.md> [--out <plan.json>] [--dw] [--tasks <id,...> [--keep-deps]]
+[--run-id ID] [--prefix P] [--app revit|acad] [--dry-run]` turns the planner's markdown task table into a plan.json
+for `init` / `add`; `run_queue.py <q> init --from-table <REVISION_PLAN.md> [--dw]` does both in one call (the plan is
+saved as `<queue>.from-table.plan.json`, the converter summary is under `"table"`). A task table has an agent column
+(agent / agent chain / writer) and a depends/gate or order column; task, req, change, sheet, order/batch and
+weight/effort columns are used when present. Per task: `[scout-] script- precheck- (Revit) dw-` (with `--dw`) or
+`dryrun- [approve-] write-`, then `verify-` and, when the sheet column names P-sheets, `export-`/`publish-` ->
+`visual-`. Jeremy sees the dry run (`approve-`, even with `--dw`) when the row deletes, is model-wide/shared-type or
+mentions a dialog. Gates become human stages: `Q3` / "Q3 not vetoed" -> shared `gate-Q3`; "Jeremy OK", "pilot look",
+"R3-T2 OK", chain "-> Jeremy look" -> `look-<pilot>` after the pilot's verify/visual; "Ac3 saved" -> `save-<task>`
+(acad-ops); anything it cannot read -> `hold-<task>` listed under `unresolved`. Task and gate dependencies wait at
+the dry-run stage, so scripts are written ahead; calc dependencies (`R5-C1`, chain precursors like `C3 -> scripter`)
+wait at the script. Rows without a task id or a writer are listed under `skipped` with their line. Exit 1 = plan
+written but something is skipped or unresolved: read the summary before `next`. Snapshot, sync and plot stages are
+still added with `add`. Row-level text applies to every task of a multi-task row (T4/T5/T6 all split if it deletes).
+
 The scoped model cache uses the stable document identity and run ID. An entry covers only its named scope.
 Use `python tools/model_index.py show|merge|invalidate …` from the orchestrator as documented in the
 markup prompt. A fresh scout is required for missing or invalidated target evidence. The writer's live

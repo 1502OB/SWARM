@@ -40,7 +40,8 @@ Minimal shape (transactionMode "none"):
 - `SwDocGuard(parts...)`: NO_GO return unless document.Title contains every part (case-insensitive).
 - `SwStage(name)`: sets `swStage` (named in FAILED returns) and writes a progress line.
 - `SwNorm`, `SwCut`, `SwJ`, `SwQ`, `SwIds`: normalise for name matching; cap text; JSON-escape; quoted JSON string; `[1,2,3]` from ElementIds or numbers.
-- `SwProgress`, `SwLog`, `SwDetail`, `SwCleanup`: .progress.txt line; .log.txt line; capped return detail; cleanup_params token.
+- `SwProgress`, `SwLog`, `SwDetail`, `SwCleanup`: .progress.txt line; .log.txt line; capped return detail (full in .ids.txt); cleanup_params token (full in .ids.txt).
+- `SwIdList(kind, ids)`: records a full id list, e.g. `SwIdList("created", newIds)`, `"changed"`, `"deleted"`; written only to `.ids.txt` as `<kind> n=<count> [1,2,3]` (never capped).
 - `SwWriteOut(suffix, text)`: writes `<outBase><suffix>`, e.g. `.restore.json`.
 - `SwBorrowed(ids)`: ids OwnedByOtherUser (R42).
 - `SwFailuresOn/Off`: FailuresProcessing capture into `swFailErr`, `swFailWarn`, `swFailTxt`; errors roll back.
@@ -52,11 +53,40 @@ Minimal shape (transactionMode "none"):
   1. `done=<n> skipped=<n> failed=<n> req=<req> <task> <DRYRUN|WRITE|RUN>`
   2. the head (`DRYRUN GO ...`, `NO_GO ...`, `WRITE DONE ...`, `ROLLED_BACK ...`)
   3. `dlg auto_ok=<n> unknown=<n> ids=[...] | commit: ... | failures err=<n> warn=<n> (...)`
-  4. `cleanup_params: ...` (only when SwCleanup was called)
-  5. capped detail, then a last line repeating `done=<n> skipped=<n> failed=<n>`.
-  It writes `<outBase>.result.txt` (the script owns that file, O67/R126) and `<outBase>.log.txt` (full detail, cleanup list, failures, log). A head starting `DRYRUN GO` or `GO` becomes `NO_GO` (done=0, failed>=1) when an unknown dialog, a failure error or an un-allowed warning was captured (R134).
+  4. `cleanup_params: ...` (only when SwCleanup was called; capped at 400 characters)
+  5. `ids_file: <absolute path>` (only when SwInit got a folder; `ids_file: none (<error>)` if the write failed)
+  6. capped detail, then a last line repeating `done=<n> skipped=<n> failed=<n>`.
+  It first writes `<outBase>.ids.txt` (O95, uncapped), then `<outBase>.result.txt` (the script owns that file, O67/R126) and `<outBase>.log.txt` (full detail, cleanup list, failures, log). A head starting `DRYRUN GO` or `GO` becomes `NO_GO` (done=0, failed>=1) when an unknown dialog, a failure error or an un-allowed warning was captured (R134).
 - `SwNoGo(why, failed)`, `SwFail(msg)`, `SwFailEx(ex)`: `NO_GO <task>: why` and `FAILED <task> @<stage>: msg` returns.
 - `SwRelease()`: unsubscribes both handlers and rolls back an open harness transaction. SwResult calls it; also call it in `finally`.
+
+## The ids file (O95, 2026-12-14)
+The return is capped at 2300 characters, and in WA17 that cut cleanup_params and per-id lists in nearly every write log
+and mangled capped numbers. So SwResult also writes `<dir>\<task>.<mode>.<req>.ids.txt` (same base as .result.txt,
+.log.txt and .progress.txt; e.g. `MVL-WA17R4-T4.write.R4T4-RUN-1.ids.txt`) and prints its absolute path as
+`ids_file: <path>`. Writers, cleanup scripts and verifiers read cleanup params, id lists and detail from that file,
+never from the capped return. Layout (plain text, one section per header):
+
+    req=<req> task=<task> mode=<DRYRUN|WRITE|RUN> utc=<iso>
+    done=<n> skipped=<n> failed=<n>
+    head: <full head>
+    ---- cleanup_params (<n>)
+    <token>,<token>,...
+    ---- ids (<n> lists)
+    created n=3 [101,102,103]
+    ---- detail
+    <SwResult detail argument, then each SwDetail line, one per line>
+    ---- failures (<n>)
+    <captured failure lines>
+    ---- end
+
+Only scripts that called SwInit with a folder write it (the write / dry-run prelude, as for the other files); read-only
+scouts cannot use the prelude. A dry run writes its own `.dryrun.<req>.ids.txt`, so it never overwrites the write's file.
+
+## Changing the prelude
+Any edit of `swarm_prelude.cs` changes the combined sha256 of every prelude script, so every existing precheck PASS
+for a prelude script stops being reused: re-precheck (script-checker or `tools/precheck_fast.py --task-id <id>`) before
+the next run. v2 (2026-12-14, O95) added the ids file.
 
 ## Checker behaviour (tools/revit_cs_check.py)
 - Compile uses the combined text. Errors report the script line; an error inside the prelude has `line` 0, `prelude_line` N and says "prelude line N". `live_line` is the line the bridge prints for the combined file.

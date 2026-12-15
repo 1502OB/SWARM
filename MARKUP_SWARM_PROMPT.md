@@ -511,5 +511,12 @@ Plots, visuals and deliverables
 - O88 replot after hand edits: read-only reconcile, SYNC A with his edits, plot, page diff vs the previous PDF; move
   previous plots to <folder>_prev<n> first (O16). O71: a same-purpose file by someone else on L: = stop, diff, ask.
 - Combined multi-building sets bookmark with tools/bookmark_multi.py <in> <out> <sheets.json> <prefix,prefix>.
+- WA17 (2026-12-14; R203/R206/O91-O96/A74): copy-and-splice and table-row tasks get their scout probes BEFORE the
+  scripter (R203/R206); AutoCAD cloud/tag tasks get a visual stage (O91) and expected.json baselines (O92). A stale
+  export (same bytes after a change) is re-exported (O93). Turn a REVISION_PLAN table into the queue with
+  `run_queue.py <q> init --from-table <REVISION_PLAN.md> [--dw]` (O94) instead of running a hand chain; re-versioned
+  tasks precheck with `precheck_fast.py --task-id <id>` (latest version, O96; a task with a write log or debug
+  history still goes to script-checker); writers read the prelude ids_file (O95).
+  When the coordinator changes an intended value mid-task, expected.json and CHECK are regenerated together (A74).
 - Workflows (when Jeremy asks for one): the serial Revit chain in pipeline order with offline prechecks/visuals in
   parallel; a failed cached step replays on resume, so change its prompt to force a re-run.

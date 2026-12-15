@@ -154,3 +154,11 @@ Read before writing or fixing a script. New lessons go here, plus a one-line poi
   plotted and unplotted counts separately; expected.json lists each unplotted copy as left alone (A71).
 - AUDIT via execute_lisp returns no count: post_warnings null "audit not readable", DBMOD first/last; "unchanged"
   items need the scout's pre-run count in expected.json (A72).
+
+## Morning Vista WA17 (2026-12-14 roll-in; swarm/LESSONS.md R204, A74, O91, O92; retro/20261211-WA17.md)
+- Cloud direction (R204): reverse a cons-built vertex list before the shoelace sign; verify from raw group-10 order
+  (the WA17 verifier flipped a sign this way).
+- Intended end state changed mid-task (A74): regenerate expected.json and CHECK together and bump the version
+  (R5-T4 CHECK failed on the old 2in size the coordinator had changed to 2-1/2in).
+- Cloud/tag tasks get a zoom-capable visual stage in the chain (O91); expected.json state paths come from the task id.
+- Every DWG write task's expected.json carries pre-run entity count, layer count and DBMOD (O92).

@@ -591,3 +591,14 @@ Exhibit / annotation checklist additions (RLV, POC):
   & COAST ROOF PLAN', 'COAST - BASEMENT LEVEL FLOOR PLAN'); reuse the earlier run's override table.
 - Add-in fault (O82, B17 12-11): an Ideate update removed IdeateSticky.dll and every send_code compile failed until
   Revit restarted; not a script cause.
+
+## Morning Vista WA17 (2026-12-14 roll-in; swarm/LESSONS.md R203, R205-R207, O93, O95; retro/20261211-WA17.md)
+- Copy-and-splice (R203): scout probe per connection (target pipe, port direction, margins, clearance) before the
+  script; no taker = plan question. R4-T2 v17 / R4-T4 v21 were live tests of tee points.
+- Broken-ref tags (R205): re-created tags are measured against the host; the old head is far away by design.
+- Table/legend rows (R206): minimum row height and row index from the scout; a legend row in a schedule committed by
+  an earlier task is a second task (R7-T1 -> R7-T2).
+- Overlapping clouds (R207): merge in the script (delete + create, non-restorable, listed); read a rising warning
+  count by description in the same task.
+- Stale exports (O93): same byte size as the previous export after a change = stale; re-export to a new name.
+- Prelude returns are capped (~2.3 KB): full ids and cleanup params are in the ids_file the return names (O95).

@@ -161,3 +161,87 @@ def test_history_compile_error_and_check_only():
         assert code == 0, text
         pre = json.loads((man / f"{TID}.precheck.json").read_text())
         assert pre["dryrun_readonly"] == "not_applicable" and pre["expected_covered"] == "no_expected"
+
+
+# ------------------------------------------------------------------ --task-id (O96, 2026-12-14)
+def test_latest_for_task_picks_highest_version_and_matching_cleanup():
+    with TemporaryDirectory() as temp:
+        folder = Path(temp)
+        for name in ("X-R1-T1.cs", "X-R1-T1.v2.cs", "X-R1-T1.v21.cs", "X-R1-T1.vprobe.cs", "X-R1-T1.cleanup.cs",
+                     "X-R1-T1.v2.cleanup.cs", "X-R1-T1.v21.cleanup.cs", "X-R1-T1.v21.cleanup.v2.cs",
+                     "X-R1-T1.v30.cleanup.cs"):
+            (folder / name).write_text("x")
+        pick = precheck_fast.latest_for_task("X-R1-T1", folder=folder)
+        assert pick["main"].name == "X-R1-T1.v21.cs" and pick["version"] == (21, "") and pick["other"] == []
+        assert pick["cleanup"].name == "X-R1-T1.v21.cleanup.v2.cs" and pick["cleanup_rule"] == "same version"
+        (folder / "X-R1-T1.v21.cleanup.cs").unlink()
+        (folder / "X-R1-T1.v21.cleanup.v2.cs").unlink()
+        pick = precheck_fast.latest_for_task("X-R1-T1", folder=folder)  # v30 cleanup belongs to a later main: not used
+        assert pick["cleanup"].name == "X-R1-T1.v2.cleanup.cs" and pick["cleanup_rule"] == "newest earlier version"
+        assert precheck_fast.latest_for_task("X-R9-T9", folder=folder)["main"] is None
+
+
+def _registry(root, man):
+    """A temp active-project registry entry for prefix PCF pointing at the temp project (never swarm/manifests)."""
+    active = root / "manifests" / "active"
+    active.mkdir(parents=True)
+    (active / "PCF.json").write_text(json.dumps({"task_prefix": "PCF", "project_number": "26999",
+                                                 "project_folder": "swarm/" + man.parent.name,
+                                                 "expires_at": 4e9}), encoding="utf-8")
+    return patch.dict("os.environ", {"SWARM_MANIFESTS_DIR": str(root / "manifests")})
+
+
+def test_task_id_finds_task_and_prechecks_highest_version():
+    with _env() as (root, man):
+        (root / "scripts" / f"{TID}.v7.cs").write_text(CLEAN.replace(" v1", " v7"), encoding="utf-8")
+        (root / "scripts" / f"{TID}.vprobe.cs").write_text("// probe\n", encoding="utf-8")
+        (root / "scripts" / f"{TID}.v7.cleanup.cs").write_text(CLEANUP, encoding="utf-8")
+        decoy = root / "26998_U" / "manifests"  # same task id in another project: only the registry can decide
+        decoy.mkdir(parents=True)
+        (decoy / f"{TID}.task.json").write_text("{}", encoding="utf-8")
+        with _registry(root, man):
+            code, text = _run("--task-id", TID, "--check-only")
+            chose, last = text.split("\n")
+            assert code == 0, text
+            assert chose.startswith(f"chose: {TID}.v7.cs (v7) cleanup: {TID}.v7.cleanup.cs (same version) task: ")
+            assert chose.endswith(f"{man.as_posix()}/{TID}.task.json"), chose
+            assert json.loads(last)["chose"]["version"] == "v7" and not (man / f"{TID}.precheck.json").exists()
+            code, text = _run("--task-id", TID)
+            pre = json.loads((man / f"{TID}.precheck.json").read_text(encoding="utf-8"))
+            assert code == 0 and [Path(s["path"]).name for s in pre["scripts"]] == [f"{TID}.v7.cs", f"{TID}.v7.cleanup.cs"]
+            assert pre["bound"] == rc.bound_for(man / f"{TID}.task.json", man / f"{TID}.expected.json")
+            assert _run("--task-id", TID)[0] == 2  # never overwritten without --replace
+        # --project-folder (absolute, a manifests folder, or "swarm/<name>"), no registry
+        for folder in (man.parent, man, "swarm/" + man.parent.name):
+            code, text = _run("--task-id", TID, "--project-folder", folder, "--check-only")
+            assert code == 0 and text.startswith(f"chose: {TID}.v7.cs (v7)"), (folder, text)
+
+
+def test_task_id_no_cleanup_lookup_errors_and_cli_guard():
+    with _env(cleanup=None) as (root, man):
+        (root / "scripts" / f"{TID}.v3.cleanup.cs").write_text(CLEANUP, encoding="utf-8")  # cleanup of a later version
+        code, text = _run("--task-id", TID, "--project-folder", man.parent, "--check-only")
+        assert code == 0 and "cleanup: none task:" in text, text
+        assert json.loads(text.split("\n")[1])["chose"]["cleanup"] is None
+        # not found anywhere, and an unrecognised script name
+        with patch.dict("os.environ", {"SWARM_MANIFESTS_DIR": str(root / "manifests")}):
+            code, text = _run("--task-id", "PCF-R9-T9", "--check-only")
+        assert code == 2 and "not found" in text and "pass --project-folder" in text, text
+        (root / "scripts" / f"{TID}.A.cs").write_text(CLEAN, encoding="utf-8")
+        code, text = _run("--task-id", TID, "--project-folder", man.parent, "--check-only")
+        assert code == 3 and "unrecognised script names" in text, text
+        # the same task.json in two projects needs --project-folder
+        other = root / "26998_U" / "manifests"
+        other.mkdir(parents=True)
+        (other / f"{TID}.task.json").write_text("{}", encoding="utf-8")
+        with patch.dict("os.environ", {"SWARM_MANIFESTS_DIR": str(root / "manifests")}):
+            code, text = _run("--task-id", TID, "--check-only")
+        assert code == 2 and "several projects" in text, text
+        for bad in (["--task-id", TID, "--script", "x.cs"], [], [man / f"{TID}.task.json", "--task-id", TID],
+                    [man / f"{TID}.task.json", "--project-folder", "x"]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    _run(*bad)
+                    raise AssertionError(f"accepted {bad}")
+                except SystemExit as error:
+                    assert error.code == 2

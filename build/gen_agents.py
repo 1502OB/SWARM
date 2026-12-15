@@ -502,6 +502,12 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
   * Plot pre-flight (O87), before the FIRST plot of a set: per sheet Sheet Issue Date, every TextNote matching a date
     or a "SET" / "PROGRESS" banner, title-block family + page size, and sheets with no viewport/schedule/note (blank).
     Report only; never fix.
+- 2026-12-14 (25-021 WA17; LESSONS R203/R206):
+  * Copy-and-splice tasks (new meter, stub, header tee; R203): per planned connection the target pipe (id, size,
+    system), the free port's direction, the margins to the pipe ends and the clearance to other elements. A
+    connection no pipe takes is reported as a plan-time question (WA17 R4-T2 reached v17, R4-T4 v21 on live tests).
+  * Table-row / legend-row tasks (R206): the schedule's minimum row height, the target row index (as printed), the
+    viewport outline vs the schedule extents, and whether the legend row belongs to a schedule an earlier task commits.
 
 {harden_scout("revit")}
 {COMMON}
@@ -546,6 +552,9 @@ The `acad-conventions` skill is {PRELOAD_NOTE}.
   GetBoundingBox; ssget fence/crossing only sees on-screen objects and group-10 filters miss OCS objects. When a
   value lives only inside an xref (nested name XREF/HANDLE, e.g. DTL XP_1F/73BE MLEADER), say so and name the xref
   DWG; report copies of the value in blocks that are never inserted / never plotted as a separate list.
+- 2026-12-14 (WA17; LESSONS O92): for every task that writes a DWG record the pre-run baseline: total entity count
+  (model + paper space), layer count and DBMOD, so the planner can put them in expected.json ("nothing else changed"
+  is checked against these numbers; WA17 R10-T1/R11-T4 ended null "needs a baseline count").
 
 {harden_scout("acad")}
 {COMMON}
@@ -961,6 +970,17 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          Title blocks (R201): the type must exist in the TARGET sheet's family; on a miss the dry run prints the
          available types of EVERY family in one capped line (R59). Exports take the sheet list or prefix and return
          the count in the dry run, never an "expected failure" call to learn it.
+       * 2026-12-14 (25-021 WA17, LESSONS R203/R205-R207/O95):
+         Splices (R203): the dry run checks every connection against the scout's connection probe and stops NO_GO
+         naming the connection when no pipe takes it; never iterate tee points live version after version.
+         Broken-ref tags (R205): when re-creating tags whose host reference is broken, measure the new head against
+         the HOST; the old tag's head is expected to be far away (R13-T3 failed 'head moved' by design).
+         Rows (R206): a legend row in a schedule an earlier task commits is a second task, not a wait inside one
+         script; respect the scout's minimum row height. Clouds (R207): a new cloud overlapping an existing cloud of
+         the same revision is merged in the script (delete old + create merged, listed non-restorable), not left to
+         HAND; a warning count that rises is read by description in the same task.
+         Prelude scripts (O95): full id/cleanup lists go to the prelude's ids_file (the return is capped near 2.3 KB);
+         never rely on the return for cleanup ids or exact numbers.
      Also write {SCRIPTS}/<task-id>.cleanup.cs that deletes exactly the created elements, taking their ids from
      `parameters` (string ids), and returns what it deleted.
 """
@@ -1046,6 +1066,13 @@ SCRIPTER_ACAD_OUT = f"""   - AutoCAD: {SCRIPTS}/<task-id>.lsp defining named com
        an xref reload is the LAST bridge call of a RUN, CHECK is a separate call.
      - Leftover copies (A71): CHECK counts plotted copies and unplotted copies (blocks not inserted) separately;
        expected.json lists each unplotted copy as "left alone" (id, value, reason).
+     2026-12-14 (25-021 WA17, LESSONS R204/A74/O91/O92):
+     - Cloud direction (R204): a vertex list built with cons is reversed before the shoelace sign is read; CHECK
+       takes the sign from the raw group-10 order.
+     - End state changed mid-task (A74): when the coordinator changes the intended value, regenerate expected.json AND
+       the CHECK from the same source and bump the version; never leave a CHECK testing the old layout (R5-T4).
+     - Paths and baselines (O91/O92): state-file paths in expected.json are built from THIS task id; expected.json
+       carries the scout's pre-run entity count, layer count and DBMOD for "nothing else changed".
      Before you hand an .lsp back, run these yourself and report each result (the guard allows them since 2026-11-09;
      the orchestrator does not run them for you):
        `python {SWARM}/tools/lsp_lint.py <file>` -> 0 errors (a hook also checks every .lsp you write); treat W5/W6/W7
@@ -1306,6 +1333,10 @@ The `revit-conventions` skill is {PRELOAD_NOTE}.
     write.json is the LAST attempt and its ids equal that section (O84). Two dry runs with the same marker and
     different sha = stop and ask for a bumped marker (R199).
   * EXP-* / visual export tasks come to you, never to revit-scout (the read-only guard blocks Document.Export).
+- 2026-12-14 (WA17; LESSONS O93/O95): an export whose byte size equals the previous export of the same sheet after a
+  change is stale: re-export once to a new name, report both sizes and say "compare page images" (R4-T6). Prelude
+  scripts print `ids_file: <path>`: copy created/deleted ids and cleanup params into write.json/write.log.md from that
+  file, never from the capped return.
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}
@@ -1557,6 +1588,11 @@ The `revit-conventions` and `acad-conventions` skills are {PRELOAD_NOTE}: apply 
 - 2026-12-11 (VCB + B17; LESSONS O85): every write task gets a verify.json, PASS_API_ONLY included (VCB: 3 files for
   15 tasks). An "unchanged" item checks the baseline value in expected.json; with none write "needs a baseline" and
   name what the planner should have captured.
+- 2026-12-14 (WA17; LESSONS R204/A74/O91/O95): AutoCAD cloud direction comes from the raw group-10 vertex order
+  (never from a list you built with cons, R204). An expected.json that no longer matches the coordinator's intended
+  end state is reported "stale expected.json" and not verified (A74). Visual items that need a zoom go to the
+  visual-verifier stage (null "visual"), never a guess from get_screenshot (O91). Ids to check come from the
+  writer's ids_file when the write log names one (O95).
 - Your reply: the status (PASS / PASS_API_ONLY / FAIL) and the list of failed item ids. Nothing else.
 
 {HARDEN_VERIFIER}

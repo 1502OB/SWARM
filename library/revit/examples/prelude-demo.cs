@@ -235,6 +235,7 @@ try
         catch (Exception) { post.Add("unreadable " + edName[q]); }
     }
     SwCleanup("VPP-ROUTE-T1.cleanup.cs [" + swOutBase + ".restore.json, dryrun|write, req]");
+    SwIdList("changed", edT);  // full list in <outBase>.ids.txt (O95); the return only carries ids_file
     return SwResult((post.Count == 0 ? "WRITE DONE " : "WRITE DONE with post-read gaps ") + "VPP-ROUTE-T1: " + meas + (post.Count > 0 ? " gaps=" + SwCut(string.Join(";", post), 200) : ""), ptDone, skipN, post.Count, det);
 }
 catch (Exception ex) { return SwFailEx(ex); }

@@ -946,3 +946,29 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 - Rolled into: all agents (effort/skills), scripter-revit/acad, script-debugger, revit-writer, revit-scout, verifier
   (new "verifier" Bash profile), MARKUP_SWARM_PROMPT sections 1, 2, 6, 7 and section 13 (old 24-27 condensed).
 - Open: first live run of a prelude script, a dw- stage and verify_probe; compare `perf_report.py runs` before/after.
+
+## 25-021 Morning Vista WA17 (Bulletin 13 / Delta 15), run 20261211-WA17 (retro/20261211-WA17.md)
+- R203 Copy-and-splice tasks (new meter, stub, header tee) get a scout probe per connection (target pipe, port
+  direction, margins, clearance); a connection no pipe takes is a plan question, not writer retries (R4-T2 v17, R4-T4 v21).
+- R204 AutoCAD: a vertex list built with cons is reversed before the shoelace sign; verify from raw group-10 order.
+- R205 Re-created tags with broken host refs are measured against the host, not the old (far away) head (R13-T3).
+- R206 Table/legend-row tasks: scout records minimum row height, row index and viewport outline; a legend row in a
+  schedule committed by an earlier task is a second task (R5-T2 v7, R7-T1).
+- R207 A new cloud overlapping a same-revision cloud is merged in the script; a rising warning count is read by
+  description in the same task (R12-T1, R1-T1 HAND clouds).
+- O91 AutoCAD cloud/tag tasks get a zoom-capable visual stage in the chain; expected.json state paths come from the
+  task id (WA17-T2/T3 VIS unverifiable, wrong state-file task).
+- O92 AutoCAD write tasks store pre-run entity count, layer count and DBMOD in expected.json (R10-T1, R11-T4 null).
+- O93 An export with the same byte size as the previous one after a change is stale: re-export, compare page images.
+- O94 Plans written as a REVISION_PLAN table become the run queue (tools/plan_table.py, run_queue init --from-table):
+  WA17 ran a hand chain, so next/briefs/precheck_fast were unused.
+- O95 Prelude scripts write full ids/cleanup params to an ids_file; the ~2.3 KB return truncated them in WA17.
+- O96 precheck_fast.py --task-id prechecks the latest script version (WA17 re-versioned to v21).
+- A74 When the coordinator changes the intended end state mid-task, regenerate expected.json and CHECK together and
+  bump the version; a verifier never runs on a stale expected.json (R5-T4). (Retro's A71/A72 renumbered.)
+- Speed pass in practice: 143 prelude scripts, no prelude compile problem in the logs read; 21 vprobe probes (first-
+  time success not yet confirmed); dw- stages unused.
+- Rolled into: revit-scout (R203/R206), acad-scout (O92), scripter-revit (R203/R205-R207/O95), scripter-acad
+  (R204/A74/O91/O92), revit-writer (O93/O95), verifier (R204/A74/O91/O95), revision-planner (R203/R206/O91/O92/O94),
+  revit + acad scripting-lessons, MARKUP_SWARM_PROMPT section 13. Tools: plan_table.py, prelude ids_file,
+  precheck_fast --task-id.

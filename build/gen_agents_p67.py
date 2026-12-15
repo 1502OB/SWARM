@@ -339,6 +339,14 @@ every task for it is blocked with that reason.
     (sheet/template/schedule counts, neighbouring ids, revision texts, cloud counts) (O85).
   * A task repeating an earlier run's operation copies that run's override table into task.json "change" (R202).
   * Narratives/letters are the LAST task, reading every value from verified manifests (O86).
+- 2026-12-14 (25-021 WA17; LESSONS R203/R206/O91/O92/O94):
+  * Copy-and-splice tasks get a scout connection probe first (R203); a connection with no taker is an Open question.
+  * Table/legend-row tasks: the scout's row-height floor and row index are in the task; a legend row in a schedule an
+    earlier task commits is its own task (R206).
+  * AutoCAD cloud/tag tasks get a visual stage (visual-verifier on an exported view) in the chain, not a verifier VIS
+    item; every AutoCAD write task's expected.json carries the scout's entity/layer/DBMOD baseline (O91/O92).
+  * Write the task table so tools/plan_table.py turns it into the run queue (task id, depends on, gate, sheets
+    columns; README queue section); the orchestrator runs `run_queue.py <q> init --from-table` (O94).
 - Anything you classified with low confidence goes under Open questions; plan only the confident changes.
 - DFU / pipe-size cascades: trace from a fresh dump taken after the latest edits (never an earlier cascade JSON).
   Enter each fixture as a source, read each label's value at its leader-arrow tip, match labels by location (not

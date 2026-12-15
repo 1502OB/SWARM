@@ -2,6 +2,16 @@
 
     python tools/precheck_fast.py <task.json> [--script <main.cs>] [--cleanup <cleanup.cs>] [--expected <e.json>]
                                   [--replace] [--check-only]
+    python tools/precheck_fast.py --task-id <TASK-ID> [--project-folder <dir>] [--replace] [--check-only]
+
+--task-id (O96 / A72, 2026-12-14; WA17 re-versioned tasks up to v21): finds <task>.task.json itself and prechecks the
+HIGHEST version script in swarm/scripts/ (<task>.cs or <task>.v<n>.cs; probes <task>.vprobe.cs are skipped) with its
+matching cleanup (<task>.v<n>.cleanup[.v<m>].cs for that version; else the newest cleanup of an earlier version, e.g.
+<task>.cleanup.cs) and <manifests>/<task>.expected.json. task.json is looked up in: --project-folder (a project folder,
+its manifests folder, absolute or "swarm/<name>" / "<name>"), else the active-project registry entry for the task
+prefix (tools/project_pointer.py / claude/hooks/projects.py: <project_folder>/manifests), else the one
+swarm/*/manifests/<task>.task.json (several = error), else swarm/manifests. It first prints one line
+"chose: <script> (v<n>) cleanup: <file|none> task: <task.json>", then the usual output line.
 
 Runs in-process what script-checker's step 1 runs (tools/revit_cs_check.py: the bridge-exact compile of the script AND
 its cleanup, the L1-L16 contract lint, the G1-G4 gotcha rules) and, only when everything is clean AND the task is
@@ -85,8 +95,8 @@ def discover_scripts(task_id, ext="cs", folder=None):
     clean_re = re.compile(rf"^{tid}{VERSION_RE}\.cleanup{VERSION_RE}\.{ext}$", re.I)
     mains, cleans, other = [], [], []
     for path in folder.glob(f"{task_id}.*{ext}") if folder.is_dir() else ():
-        if not path.name.lower().endswith("." + ext):
-            continue
+        if not path.name.lower().endswith("." + ext) or path.name.lower().endswith(f".vprobe.{ext}"):
+            continue  # verify probes (<task>.vprobe.cs) are not the run script
         m = main_re.match(path.name)
         c = clean_re.match(path.name)
         if m:
@@ -97,6 +107,84 @@ def discover_scripts(task_id, ext="cs", folder=None):
             other.append(path)
     pick = lambda rows: max(rows, key=lambda r: r[0])[1] if rows else None  # noqa: E731
     return pick(mains), pick(cleans), other
+
+
+def latest_for_task(task_id, ext="cs", folder=None):
+    """--task-id pick: the highest-version main script and the cleanup matching that version.
+    {"main", "version", "cleanup", "cleanup_rule", "other"}; main None when there is no script."""
+    folder = Path(folder or model_index.SWARM / "scripts")
+    tid = re.escape(task_id)
+    main_re = re.compile(rf"^{tid}{VERSION_RE}\.{ext}$", re.I)
+    clean_re = re.compile(rf"^{tid}{VERSION_RE}\.cleanup{VERSION_RE}\.{ext}$", re.I)
+    mains, cleans = [], []
+    main, _, other = discover_scripts(task_id, ext, folder)
+    for path in folder.glob(f"{task_id}.*{ext}") if folder.is_dir() else ():
+        m, c = main_re.match(path.name), clean_re.match(path.name)
+        if m:
+            mains.append((_version(m, 1), path))
+        elif c:  # (version of the main it belongs to, its own cleanup version)
+            cleans.append((_version(c, 1), _version(c, 3), path))
+    out = {"main": main, "version": None, "cleanup": None, "cleanup_rule": "none", "other": other}
+    if main is None:
+        return out
+    version = max(mains, key=lambda r: r[0])[0]
+    out["version"] = version
+    same = [r for r in cleans if r[0] == version]
+    earlier = [r for r in cleans if r[0] < version]
+    if same:
+        out["cleanup"], out["cleanup_rule"] = max(same, key=lambda r: r[1])[2], "same version"
+    elif earlier:
+        out["cleanup"], out["cleanup_rule"] = max(earlier, key=lambda r: (r[0], r[1]))[2], "newest earlier version"
+    return out
+
+
+def _version_text(version):
+    return f"v{version[0]}{version[1]}" if version else "v?"
+
+
+def find_task_json(task_id, project_folder=None):
+    """Path of <task>.task.json (lookup order in the module docstring); ValueError naming what was searched."""
+    swarm = Path(model_index.SWARM)
+    name = f"{task_id}.task.json"
+    searched = []
+
+    def in_folder(folder):
+        for cand in (folder / "manifests" / name, folder / name):
+            searched.append(cand.as_posix())
+            if cand.is_file():
+                return cand
+        return None
+
+    if project_folder:
+        given = Path(project_folder)
+        bases = [given] if given.is_absolute() else [swarm.parent / given, swarm / given, Path.cwd() / given]
+        for base in bases:
+            hit = in_folder(base)
+            if hit:
+                return hit
+        raise ValueError(f"no {name} under --project-folder {project_folder} (searched {searched})")
+    try:
+        if str(swarm / "claude" / "hooks") not in sys.path:
+            sys.path.insert(0, str(swarm / "claude" / "hooks"))
+        import projects  # noqa: E402 - the registry module (claude/hooks/projects.py)
+        entry = projects.for_task_id(task_id)
+    except (ImportError, OSError, ValueError):
+        entry = None
+    if entry and entry.get("project_folder"):
+        folder = Path(entry["project_folder"])
+        hit = in_folder(folder if folder.is_absolute() else swarm.parent / folder)
+        if hit:
+            return hit
+    hits = sorted(swarm.glob(f"*/manifests/{name}"))
+    if len(hits) == 1:
+        return hits[0]
+    if len(hits) > 1:
+        raise ValueError(f"{name} is in several projects {[h.as_posix() for h in hits][:4]}: pass --project-folder")
+    hit = in_folder(swarm)
+    if hit:
+        return hit
+    raise ValueError(f"no {name} found (registry entry for prefix {task_id.split('-', 1)[0]!r}, "
+                     f"swarm/*/manifests, swarm/manifests): pass --project-folder")
 
 
 def risk_problem(task, codes):
@@ -180,6 +268,9 @@ def next_version_path(precheck_path):
         n += 1
 
 
+NO_CLEANUP = object()  # --task-id chose "no cleanup": do not fall back to discovery
+
+
 def decide(task_path, script=None, cleanup=None, expected=None):
     """(record, precheck_path) for a PASS; raises NeedsChecker with the reason otherwise."""
     task_path = Path(task_path)
@@ -196,7 +287,7 @@ def decide(task_path, script=None, cleanup=None, expected=None):
         raise NeedsChecker(f"task has run/debug history ({', '.join(sorted(history)[:3])}): retries get the full review")
     found_main, found_clean, other = discover_scripts(task_id)
     main = Path(script) if script else found_main
-    clean = Path(cleanup) if cleanup else found_clean
+    clean = None if cleanup is NO_CLEANUP else Path(cleanup) if cleanup else found_clean
     if main is None or not main.is_file():
         raise NeedsChecker(f"no script scripts/{task_id}[.v<n>].cs")
     if not script and other:
@@ -266,16 +357,49 @@ def run(task_path, script=None, cleanup=None, expected=None, replace=False, chec
     return 0, out
 
 
+def run_task_id(task_id, project_folder=None, replace=False, check_only=False):
+    """(exit code, result dict, chose line) for --task-id: the task.json and the highest script version are found here."""
+    try:
+        task_path = find_task_json(task_id, project_folder)
+    except ValueError as error:
+        return 2, {"status": "ERROR", "reason": str(error)}, f"chose: nothing (task.json not found for {task_id})"
+    pick = latest_for_task(task_id)
+    clean = pick["cleanup"]
+    chose = (f"chose: {pick['main'].name if pick['main'] else 'no script'} ({_version_text(pick['version'])}) "
+             f"cleanup: {clean.name + ' (' + pick['cleanup_rule'] + ')' if clean else 'none'} task: {task_path.as_posix()}")
+    if pick["main"] is None:
+        return 3, {"status": "NEEDS_CHECKER", "reason": f"needs script-checker: no script scripts/{task_id}[.v<n>].cs"}, chose
+    if pick["other"]:
+        return 3, {"status": "NEEDS_CHECKER", "reason": f"needs script-checker: unrecognised script names "
+                   f"{[p.name for p in pick['other']][:3]}: say which file runs (--script)"}, chose
+    code, out = run(task_path, str(pick["main"]), str(clean) if clean else NO_CLEANUP, None, replace, check_only)
+    out["chose"] = {"script": pick["main"].name, "version": _version_text(pick["version"]),
+                    "cleanup": clean.name if clean else None, "task": task_path.as_posix()}
+    return code, out, chose
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("task", type=Path)
+    parser.add_argument("task", type=Path, nargs="?")
+    parser.add_argument("--task-id", help="find the task.json and precheck the highest script version (O96)")
+    parser.add_argument("--project-folder", help="with --task-id: the project (or its manifests) folder")
     parser.add_argument("--script")
     parser.add_argument("--cleanup")
     parser.add_argument("--expected")
     parser.add_argument("--replace", action="store_true")
     parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args(argv)
-    code, out = run(args.task, args.script, args.cleanup, args.expected, args.replace, args.check_only)
+    if bool(args.task) == bool(args.task_id):
+        parser.error("give either <task.json> or --task-id")
+    if args.task_id:
+        if args.script or args.cleanup or args.expected:
+            parser.error("--task-id picks the script, cleanup and expected.json itself; use <task.json> with --script")
+        code, out, chose = run_task_id(args.task_id, args.project_folder, args.replace, args.check_only)
+        print(chose)
+    else:
+        if args.project_folder:
+            parser.error("--project-folder needs --task-id")
+        code, out = run(args.task, args.script, args.cleanup, args.expected, args.replace, args.check_only)
     print(out["reason"] if code == 3 else json.dumps(out))
     return code
 
