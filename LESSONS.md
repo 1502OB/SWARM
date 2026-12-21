@@ -334,6 +334,12 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 | J13 | Always run independent work at the same time instead of waiting. Only the Revit bridge (one writer or read at a time) and AutoCAD IPC are serial. Everything else runs in parallel with whatever holds the bridge: scripting the downstream tasks of a chain, planning, letter drafting/auditing, code checks, email/Egnyte scouts, visual crops of finished exports. Script ahead: write every task of a dependency chain in parallel (they look things up by query), then dry-run/write them back to back. Never leave the bridge idle while an agent that doesn't need it could run. Writers can't sleep-wait on a lock (their Bash is restricted), so the orchestrator dispatches the next bridge agent when the previous one reports. | Jeremy 2026-11-11, 25-076 run 20261111-0900 ("you should always do simultaneous activities if possible instead of waiting") | → orchestrator prompt, MARKUP_SWARM_PROMPT |
 | J14 | Never offer a condensate pump as an option; condensate disposal is solved by gravity (raise the receptor, lower/reroute the drain, another receptor/tie-in). | Jeremy 2026-11-11, 25-076 ("do not offer me a condensate pump again") | → orchestrator, revision-planner |
 | J15 | The FINAL plan check response letter answers only the plan check comments and never says 'pending' (no PENDING markers or internal QA notes). Open and unverified items go in a separate internal claims checklist next to the letter. | Jeremy 2026-11-11, 25-076 | → response-writer (final mode), orchestrator |
+| J16 | Open decisions go on the tracker as questions, even overnight; unfixable items in its manual list. After "stop asking": decide from his past answers and log every assumption with its undo. | Jeremy 2026-12-16, 24-071 PKP | → orchestrator prompt |
+| J17 | Place, then adjust: placement scripts write first and report fit/overlap; fix it in small follow-up edits. Never a NO_GO for fit. Replaces R191. | Jeremy 2026-12-16, PKP-EJ-T1 | → scripter-revit, script-checker, revision-planner, revit-conventions |
+| J18 | No empty syncs: sync only when a write of ours is unsynced; never right after a reopen; a sync asked for before a restart is void. | Jeremy 2026-12-16, PKP | → orchestrator prompt |
+| J19 | Visual checks use screenshots of the changed views/sheets, not PDF plots; no check-plot sets. | Jeremy 2026-12-16, PKP | → orchestrator prompt, visual-verifier, revit-writer (library/revit/export-view-images.cs) |
+| J20 | Response text in shared documents is clean: no PENDING/ASSUMED tags or highlights; open statements go in a separate review list. | Jeremy 2026-12-16, PKP | → response-writer |
+| J21 | No plotting or re-filing until Jeremy says so, and not while hand items are open. | Jeremy 2026-12-12, WA17 | → orchestrator prompt |
 
 
 ## 2026-11-02 fold-in pass
@@ -972,3 +978,57 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
   (R204/A74/O91/O92), revit-writer (O93/O95), verifier (R204/A74/O91/O95), revision-planner (R203/R206/O91/O92/O94),
   revit + acad scripting-lessons, MARKUP_SWARM_PROMPT section 13. Tools: plan_table.py, prelude ids_file,
   precheck_fast --task-id.
+
+## 2026-12-15/16 run 20261215-PKP (24-071 parking PC2, R25) - rolled in 2026-12-21 (section below)
+- R208 Deleting one of two stacked duplicate title blocks: the delete cascades that TB's own revision-schedule set (ViewSchedule IsTitleblockRevisionSchedule, its ScheduleSheetInstance, a Viewport whose SheetId reads -1, nocat elements, GraphicsStyle). Cascade acceptance must be by GetDependentElements of the TARGET TB only (not all TB revision SSIs on the sheet - v2 bug) and must allow a revision-schedule viewport with no sheet id. 3 NO_GOs (v1-v3), nothing landed. CORRECTED by R226: the script route worked the next morning (PKP-R53-T1).
+- R209 New revision on sheets that must print a letter: the default numbering sequence printed '1'; a single-value sequence ('PKP-B' = ['B']) gave 'B'. Script reports the printed number in the dry run and NO_GOs on mismatch (mkseq fallback).
+- R210 Sticky schedule text edits: a text search across a sheet's schedules hits comparison/code rows too (P-P0.12 trap primer: 3 hits, 1 in scope). Target fixed cell addresses after the first dry run.
+- O97 Template sticky schedules (P0 sheets) carry internal spreadsheet notes, other jobs' headers (26-001 Amara Bay, LADBS, 942 Mission Hotel) and hotel quantities into a new set. Run a full-set text sweep (internal notes / other editions / other jobs / decision contradictions) at intake, before the plan.
+- O98 bash_allowlist_guard allows build_letter.py only at ~/.claude/skills/synced/...; the skill now lives under ~/.claude/plugins/synced/<id>/plan-check-response-letter/skills/... - response-writer blocked (REPORT.md).
+- J16 (first logged as J13, already taken) Jeremy 12-16: no assumptions - open decisions go on the tracker as questions even overnight; unfixable items in the tracker manual list (memory no-assumptions-ask-on-tracker).
+- R211 (PKP 12-16) Sticky P0 schedules are SHARED across buildings' P0 sheets (one ViewSchedule placed on P-P0.06, F-P0.06, D-P0.06, B-P0.06, S-P0.06 ...). Editing a cell edits every building. Before any schedule cell/row edit, list every sheet the schedule is placed on (ScheduleSheetInstance map) and NO_GO when a placement is outside the run's sheet scope unless the human allows it; the parking-scoped fix is a duplicate schedule swapped onto the in-scope sheet. Six edits leaked this run (gas calc, trap seal, fixture-unit calc, spec summary, abbreviations, fixture schedule).
+- R212 (PKP 12-16): Sticky (Excel-linked) schedule edits must locate every cell by its ROW LABEL and column header, never by a row/col index taken from a scout; a "scheduled" value usually appears twice (equipment row + check block) - edit both. Index mapping in PKP-R39 v2-v4 changed the REQUIRED cells and missed the pump rows; only the visual check caught it (API verify passed).
+- R213 (PKP 12-17): Before editing ANY shared sticky schedule (even under an "all buildings" approval), list its placements and refuse if none is on the run's own sheets (P-P): R48 v4 edited Sticky-P0.37, which sits only on other buildings' sheets; reverted.
+- R214 (PKP 12-17): Shared sticky templates can carry another project's CONTENT (counts, provenance, pump results), not just names - on each parking sheet check every sticky for foreign numbers and swap to a filled parking-only copy or remove the instance from the sheet.
+
+- R215 (PKP 12-16): Tags do not hide when a view filter hides their host pipes; after splitting plans by system filters, delete tags whose hosts are hidden by that view's filter, and tags on items that are piped only to the other set (decide by connected pipe system type, never by family names: storm pipes here are typed Sanitary and garage "area drains" go to sanitary).
+- R216 (PKP 12-16): Placing one schedule on a second sheet makes Revit create '<name> InternalN' ViewSchedules; post-checks must tolerate them. Sheet-owned key plan/section linework is not copied by View.Duplicate/WithDetailing: copy sheet-owned elements (exclude images; a copied ImageInstance gets a new type).
+- R217 (PKP 12-16): Task text must give ids, not display names: three dry runs stopped on name guards written from my wording (view, level, view-by-name). Scout ids for schedules may be ScheduleSheetInstance ids, not ViewSchedule ids.
+- R218 (24-071 PKP 12-16): a new ViewSchedule's HEADER section in Revit 2025 starts at 1 row x 1 column, and InsertColumn on the header leaves column 0 at width 0 - so a sticky (header-cell) table must grow rows/columns from the live counts and then set every header column width explicitly. Jeremy: build the minimal base element first (create + place + text), then fix widths/merges/position in small follow-up edits, each checked from a sheet screenshot (library/export-sheet-image-PKP-IMG-T1.cs); fit/overlap is report-only, never a pre-write NO_GO. The scout's "free area" ignored the title block's inner border (~39 in on a 42 in sheet): read free areas from a screenshot, not from viewport outlines.
+- R219 (24-071 PKP 12-16): Link display in R25: Get/SetLinkOverrides must use the link TYPE id (instance id returns null); copying a reference view's Revit Links V/G via a temp template only changes views that differ. When grids or colour still print after link fixes, check the source first: they were HOST grids (OST_Grids visible in the view) and another building's host plumbing, not the link. Pipes created by script land on the ACTIVE workset (here A-WASTE, hidden in the isometrics) - set the workset to match the connected equipment (A-WATER) in the same task. Sticky (header-cell) calc tables don't recalculate: write the result cells too.
+
+## 2026-12-21 roll-in: 24-071 PKP (retro/20261215-PKP-A.md, -B.md; part B ids renumbered)
+- R220 Verify baselines (counts, id lists) are captured by the write script just before its transaction, with the
+  verifier's collector; scout counts are not baselines. Extends O85/R166. (SP-T1/T2/T6/T9 verify FAIL)
+- R221 Schedule items in expected.json are row label + column header + value from the request; the verifier reads the
+  whole row and checks the old value is gone. (R39-T1 PASS while EJ-1/SP-1 still printed old values)
+- R222 A duplicated template schedule: every non-empty cell is dumped, then set, cleared or listed. Extends R214. (R50, P0)
+- R223 Cell text length vs column width is reported and fixed in the same write. (R47, R51, EJ-T2, P0-T6)
+- R224 The dry run lists which target viewports will show each new element, with sheet XY. R22 recurred. (M1-M4, WH-T2)
+- R225 Every NO_GO returns stage, observed ids, names, counts; id sets, not counts. Extends R184/R116. (SP-T5, EJ-T1, R48)
+- R226 Corrects R208: the "shared element" was the script's own seed list; both title blocks were deleted by script (R53-T1).
+- R227 Grouped annotation fails only at commit: skip GroupId elements as HAND. Limits R99: a rolled-back dry run does not
+  prove commit. (QA-T1)
+- R228 A committed write never returns FAILED: measure after Commit in its own try. Extends R116/R119. (RD-T1)
+- R229 Routing/edit scripts do not read link documents, cap failure handlers at 3 rounds and carry a time budget. Narrows
+  R92. (VNT-T3 hang + Revit crash; cause not proven)
+- R230 The writer sends the real run only with failed=0 and every skip declared in expected.json. (QA-T5, EZ-T5)
+- R231 Routing tasks get stair/shaft/wall footprints and standing constraints before modeling. Extends J6. (VNT-T4, WH-T4)
+- R232 Dry runs print Z as level (ProjectElevation) + offset; outside the band = NO_GO. R34 recurred. (GAS-T1, 112 ft)
+- R233 Probe-place a family once (host, offset parameter, Z, connectors) before the script. Extends R74/R124. (RD-T1..T5)
+- R234 Piping system types are picked by name AND classification; OtherPipe connectors retype pipes. (GW-T2, OE-T2)
+- Q31 Visual briefs give sheet XY, expected non-changes and a control image. (R54 v1, R53 v1, LV-T1)
+- Q32 "Not visible" is confirmed (API query or pixel diff) before a fix task; unresolved detail = UNCONFIRMED. (GWVIS-T1)
+- O98 FIXED: bash_allowlist_guard accepts the letter skill under plugins/synced and skills/synced; gen_agents_p67 looks
+  the folder up instead of hard-coding it; 4 guard tests.
+- O99 Recurring API lessons became lints in revit_cs_check: L17 Level.Elevation as Z (R34), L18 link overrides by instance
+  id (R158), L19 read after Delete (R119). On 951 past scripts they flag 24. A lesson that recurs becomes a lint.
+- O100 No verify.json after PKP-QA-T1 (O85 recurred): tools/verify_gaps.py lists writes without a newer verify.json; run it
+  before each sync.
+- Superseded in place: R191 (J17), R92 (R229), R208 (R226), the per-check PDF export and "done means plotted" (J19/J21).
+- Rolled into: revit-scout, scripter-revit, revit-writer, verifier, script-checker, script-debugger, visual-verifier,
+  revision-planner, response-writer, revit-conventions SKILL.md + scripting-lessons, MARKUP_SWARM_PROMPT sections 7 and 13.
+- 20261218-SGO: one clean task, no findings. 20261221-OSB was live during this roll-in and is not covered.
+- Open: export-view-images.cs has compiled but not run live (its source PKP-IMG-T1 did); a crop box for it (Q32); a precheck
+  for read-only library exports that stays valid across tasks (O66: screenshots NOT_RUN on EZ-T2/T5/T8).
+- Files: build/lessons_2026-12-21.py; backup build/backup_2026-12-21/.

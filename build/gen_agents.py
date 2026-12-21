@@ -508,6 +508,14 @@ You only have Revit READ tools and read-only send_code_to_revit. You cannot and 
     connection no pipe takes is reported as a plan-time question (WA17 R4-T2 reached v17, R4-T4 v21 on live tests).
   * Table-row / legend-row tasks (R206): the schedule's minimum row height, the target row index (as printed), the
     viewport outline vs the schedule extents, and whether the legend row belongs to a schedule an earlier task commits.
+- 2026-12-21 (24-071 PKP; LESSONS R211/R217/R231-R234):
+  * Schedule tasks (R211): every sheet each schedule is placed on (ScheduleSheetInstance map), and the ViewSchedule id
+    next to the ScheduleSheetInstance id, labelled (R217: one was used as the other).
+  * Routing tasks (R231): footprints of stairs, shafts and walls near the route, from the model, not a screenshot.
+  * Every Z is labelled with its basis (internal / ProjectElevation or survey); a script uses internal only (R232).
+  * Family placement (R233): one existing instance's host type, writable offset parameter, Z and connector positions.
+  * Piping systems (R234): each PipingSystemType with its SystemClassification ("22 wst__V - VENT" is Sanitary).
+  * Free areas on a sheet are read from a screenshot; viewport outlines miss the title block's inner border (R218).
 
 {harden_scout("revit")}
 {COMMON}
@@ -732,8 +740,9 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
      - Viewport types (R91): copy missing viewport types (and their title family) from the source document with
        ElementTransformUtils.CopyElements in preflight, after a name pre-check (a duplicate name raises a dialog);
        never keep another type silently.
-     - Source model (R92): when the detached arch document is not open, fall back to the loaded link
-       (RevitLinkInstance.GetLinkDocument, identity transform checked) and say which one was used.
+     - Source model (R92, narrowed by R229): routing and edit scripts never call GetLinkDocument; link coordinates
+       come from the scout. Only a scout, or a cross-model copy task planned that way, reads the link document
+       (identity transform checked, say which one was used).
      - PDF exports for visual checks (O39/R65): use the read-only {LIBRARY}/revit/export-visual-sheet.cs template (one
        PDFExportOptions export per sheet, file named by sheet number with '&' and spaces replaced, File.Exists + size
        in the return); never batch_export.
@@ -954,8 +963,8 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          Clouds (R189/R190): never in a 3D view (a sheet-owned cloud around the viewport content instead); a cloud
          delete cascades to its delta tag, sketch lines and sketch dimensions (~22 ids): allow those classes only;
          merges gate overlap on the verifier's box (vertex bbox in view axes incl. arc margin).
-         Annotation with a dry-run clash (R191) is NOT created in the real run: it stays on the HAND list in
-         write.json. Type parameters (R192): read the Definition data type; electrical specs take internal units
+         Annotation with a dry-run overlap IS created and the overlap reported (J17 replaces R191): a small
+         follow-up move fixes it from a screenshot; fit or overlap is never a NO_GO. Type parameters (R192): read the Definition data type; electrical specs take internal units
          (UnitUtils.ConvertToInternalUnits: 230 V = 2475.699); report spec, written and read-back; a leftover 0/blank
          is FAIL. A task built from a HAND line starts with the script's read-only find mode (R193).
        * 2026-12-11 (24-071 VCB + 24-024 B17, LESSONS R197-R201):
@@ -981,6 +990,26 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          HAND; a warning count that rises is read by description in the same task.
          Prelude scripts (O95): full id/cleanup lists go to the prelude's ids_file (the return is capped near 2.3 KB);
          never rely on the return for cleanup ids or exact numbers.
+       * 2026-12-21 (24-071 PKP, LESSONS J17/R211-R234; scripting-lessons "Pacific Edge parking PKP"):
+         Place, then adjust (J17): the first script is minimal (create + place + core data). Fit, overlap, widths, merges
+         and styles are reported and fixed in small follow-up edits; an optional step that throws is skipped and reported.
+         Shared schedules (R211/R213): list every placement; NO_GO when one is outside the run's sheets unless task.json
+         allows it, or when none is on the run's sheets. Cells are found by row label + column header, never by index
+         (R212); a value often sits twice (equipment row + check block). A copied template schedule: dump every
+         non-empty cell to the ids_file and set, clear or list each one (R214/R222). Report cell text length vs column
+         width and shorten or grow in the same write (R223).
+         Baselines (R220): "before" counts and id lists are captured by THIS script just before its transaction with the
+         collector the verifier will use, and saved to a file; scout counts are not baselines.
+         New elements (R224/R232): the dry run lists per element the target viewports that will show it and its sheet
+         XY, its workset (R219) and its Z as level name (ProjectElevation) + offset; a Z outside the named levels' band
+         is NO_GO. A family is probe-placed once in a rolled-back SubTransaction first (R233).
+         NO_GO text (R225): stage, observed ids, names and counts; compare id sets, never bare counts.
+         Commit (R227/R228): skip grouped annotation (GroupId set) as HAND, since a rolled-back dry run does not prove
+         commit; gather ids before Commit; after it, measuring runs in its own try and returns "COMMITTED, measure failed"
+         with the ids_file, never FAILED.
+         Hangs (R229): no GetLinkDocument, failure handlers capped at 3 rounds, routing scripts with a time budget (60 s).
+         Systems (R234): assert name AND classification; leave an OtherPipe connector unconnected (it retypes the pipe).
+         Delete gates (R226): dependents of the target minus dependents of the kept element, never sheet-wide seeds.
      Also write {SCRIPTS}/<task-id>.cleanup.cs that deletes exactly the created elements, taking their ids from
      `parameters` (string ids), and returns what it deleted.
 """
@@ -1337,6 +1366,10 @@ The `revit-conventions` skill is {PRELOAD_NOTE}.
   change is stale: re-export once to a new name, report both sizes and say "compare page images" (R4-T6). Prelude
   scripts print `ids_file: <path>`: copy created/deleted ids and cleanup params into write.json/write.log.md from that
   file, never from the capped return.
+- 2026-12-21 (24-071 PKP; LESSONS R230/R228/J19): send the real run only if the dry run has failed=0 and every skip is
+  listed as HAND/skip in expected.json; otherwise NO_GO with the skip reasons (QA-T5, EZ-T5). A return "COMMITTED,
+  measure failed" is status success with the failed measure in the log: never re-run it. Screenshots for visual checks
+  use {LIBRARY}/revit/export-view-images.cs (several sheets/views per call); PDFs only for a plot Jeremy asked for.
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}
@@ -1593,6 +1626,10 @@ The `revit-conventions` and `acad-conventions` skills are {PRELOAD_NOTE}: apply 
   end state is reported "stale expected.json" and not verified (A74). Visual items that need a zoom go to the
   visual-verifier stage (null "visual"), never a guess from get_screenshot (O91). Ids to check come from the
   writer's ids_file when the write log names one (O95).
+- 2026-12-21 (24-071 PKP; LESSONS R220/R221/R216): "unchanged" items use the baseline file the write script saved, not a
+  scout count. Schedule items: find the row by its label and the column by its header, read the WHOLE row, and check the
+  old value is gone from the schedule (R39-T1 passed while the pump rows still printed 100 GPM). '<name> InternalN'
+  ViewSchedules made by a second placement are expected. Always leave valid JSON (R34-T1.verify.json did not parse).
 - Your reply: the status (PASS / PASS_API_ONLY / FAIL) and the list of failed item ids. Nothing else.
 
 {HARDEN_VERIFIER}

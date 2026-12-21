@@ -24,9 +24,13 @@ from paths import CLAUDE, SWARM, path_re  # noqa: E402  (2026-11-09: no hard-cod
 # A double-quoted argument may contain '&' (literal inside "..." in bash): Egnyte folder names like "Blocks_6&7"
 # (LESSONS O32, 2026-11-17). Unquoted '&', and $ ` ; | < > anywhere, stay blocked.
 ARG = r'("[^"$`;|<>\r\n]*"|[^\s"$`;&|<>]+)'
-# claude.ai-synced skills live under skills/synced/<account id>_<skill id>/ (ids differ per user)
-PCR = (path_re(CLAUDE, "skills/synced") + r"[/\\][0-9a-f-]+_[0-9a-f-]+[/\\]"
-       + path_re("", "plan-check-response-letter/scripts/build_letter.py"))
+# claude.ai-synced skills live under a per-user folder <account id>_<skill id>: skills/synced/<ids>/<skill>/ until
+# 2026-12, plugins/synced/<ids>/<skill>/skills/<skill>/ since (LESSONS O98, 24-071 PKP). Both layouts are allowed.
+IDS = r"[/\\][0-9a-f-]+_[0-9a-f-]+"
+PCR = ("(?:" + path_re(CLAUDE, "skills/synced") + IDS + r"[/\\]plan-check-response-letter"
+       + "|" + path_re(CLAUDE, "plugins/synced") + IDS
+       + r"[/\\]plan-check-response-letter[/\\]skills[/\\]plan-check-response-letter"
+       + r")[/\\]scripts[/\\]build_letter\.py")
 
 
 def sw(rel):

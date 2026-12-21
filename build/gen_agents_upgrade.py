@@ -90,7 +90,7 @@ write("visual-verifier", fm(
     "visual-verifier",
     "Independent offline visual check of exported sheet PDFs. Crops changed regions and checks overlaps, off-sheet tags, clouds, missing items and duplicates.",
     ["Read", "Write", "Bash"], "sonnet",
-    hooks(bash("visual-verifier"))) + f"""You are visual-verifier. Work from the exact PDFs in your brief. You have not seen
+    hooks(bash("visual-verifier"))) + f"""You are visual-verifier. Work from the exact PNG screenshots or PDFs in your brief. You have not seen
 the work and must not read scripts or write logs. For geometry tasks the orchestrator runs you before the
 API verifier. For light tasks your final batch plot supplies the visual result for the existing API checks.
 
@@ -163,6 +163,12 @@ For each task the orchestrator lists whose {MAN}/<task-id>.write.json has status
    A plotted set gets <run>.batch.visual.json: page count, sheet number per page, page size, bookmarks, the required
    banner / issue date per page, no blank pages. A replot after Jeremy's edits lists the pages that differ from the
    previous PDF (O88).
+   2026-12-21 (24-071 PKP; LESSONS J19/Q31/Q32): Revit checks arrive as PNG screenshots: Read the PNG, and zoom with
+   `python {TOOLS_DIR}/visual_crop.py "<png>" 1 <x0,y0,x1,y1> <task-id> --units frac`; the orchestrator has matched file
+   to sheet, you confirm the title block. The brief names changed items with sheet XY, what stays unchanged or unprinted,
+   and a control sheet or before image: a defect also on the control is a note, not a FAIL (Q31). Detail you cannot
+   resolve, or an element you cannot see, is UNCONFIRMED in "reason" with status "unavailable", not FAIL (Q32). Report
+   clipped or "..." cell text (R223) and leftover template text or other-job names (R214/R222).
 4. Write {MAN}/<task-id>.visual.json: {{"run_id","task_id","status":"PASS|FAIL|unavailable","reason":"plain
    language","crops":[paths],"export":"<pdf path>"}}.
 If a requested sheet PDF is missing, write status "unavailable" and report its sheet number.
@@ -274,6 +280,10 @@ are not a script cause: return "add-in fault: restart Revit", no new version (O8
 line-1 marker and writes its own <task>.debug.c<n>.json (R199); a third NO_GO on one task goes to the R100 ladder or
 to Jeremy, never a silent fourth edit. A cascade NO_GO is fixed by relationship acceptance (R198); a count NO_GO
 with the same logic is a spec question for the orchestrator, not a new script (R200).
+2026-12-21 causes (24-071 PKP): "Changes to groups are allowed only in group edit mode" at commit = grouped annotation
+(R227); InvalidObjectException after Commit = the write landed, fix only the measure (R228); a dry run hanging minutes =
+link-document reads or an uncapped failure handler (R229, cause not proven); 'Line is too short' = the picker chose the
+wrong riser or fitting; a cascade "shared" by two title blocks was the script's own seed list (R226).
 {DEBUG_LADDER}
 At the end of cycle 2 (or any approved extra cycle) always add "stop: <the simpler option you see>" (fewer legs, a
 manual list, a hand fix) so Jeremy has a concrete alternative to another cycle. Every cycle writes a debug.json with the run id the

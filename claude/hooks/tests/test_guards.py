@@ -131,6 +131,16 @@ run(WG, ["acad"], A + "drawing", {"operation": "save"}, ALLOW, "in-place save")
 
 # ---- bash_allowlist_guard scripter profile (2026-11-06) ----
 BG = "bash_allowlist_guard.py"
+# 2026-12-21 (LESSONS O98): the letter skill in its current (plugins/synced) and older (skills/synced) location
+IDS = "676e33ed-0000-4d9f-8b67-7695f8e9bc0d_93d96abd-0000-451b-b27f-57f50d762922"
+PC = "plan-check-response-letter"
+for _root, _label in ((f"{CL}/plugins/synced/{IDS}/{PC}/skills/{PC}", "plugins"), (f"{CL}/skills/synced/{IDS}/{PC}", "skills")):
+    run(BG, ["response-writer"], "Bash", {"command": f'python "{_root}/scripts/build_letter.py" "{SW}/output/in.json" -o "{SW}/output/x.docx"'},
+        ALLOW, f"response-writer build_letter under {_label}/synced")
+run(BG, ["response-writer"], "Bash", {"command": f'python "{CL}/plugins/synced/{IDS}/{PC}/skills/{PC}/scripts/other.py" a'},
+    BLOCK, "response-writer another script in the skill")
+run(BG, ["response-writer"], "Bash", {"command": f'python "C:/temp/plugins/synced/{IDS}/{PC}/skills/{PC}/scripts/build_letter.py" a'},
+    BLOCK, "response-writer build_letter outside ~/.claude")
 run(BG, ["scripter"], "Bash", {"command": f'python {SW}/tools/lsp_lint.py {SW}/scripts/T.lsp'},
     ALLOW, "scripter: lsp_lint")
 run(BG, ["scripter"], "Bash", {"command": f'python {SW}/tools/lsp_dryrun.py {SW}/scripts/T.lsp '

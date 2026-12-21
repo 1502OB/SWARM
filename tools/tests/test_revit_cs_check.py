@@ -597,6 +597,23 @@ def test_prelude_writes_ids_file_and_prints_its_path():
     assert r["sha256"] == rc.hashlib.sha256(pre["combined"].encode("utf-8")).hexdigest() and "ids_file: " in pre["combined"]
 
 
+def test_lint_recurring_api_lessons_l17_l19():
+    """O99 (2026-12-21): survey-based Level.Elevation, link overrides by instance id, reads after Delete."""
+    def hits(body):
+        _, errs, warns = rc.lint("T1.cs", body)
+        return {x["rule"] for x in warns + errs if x["rule"][:3] in ("L17", "L18", "L19")}
+    assert hits("var p = new XYZ(x, y, lvl.Elevation);") == {"L17-level-elevation"}
+    assert hits("if (Math.Abs(oz - lvl.Elevation) > 0.01) n++;") == {"L17-level-elevation"}
+    assert not hits("var p = new XYZ(x, y, lvl.ProjectElevation); s += f2(lvl.Elevation);")
+    assert hits("foreach (RevitLinkInstance li in all) { var o = v.GetLinkOverrides(li.Id); }") == {"L18-link-override-id"}
+    assert hits("var o = v.GetLinkOverrides(linkInstId);") == {"L18-link-override-id"}
+    assert not hits("var o = v.GetLinkOverrides(typeId); v.SetLinkOverrides(lt.Id, o);")
+    assert hits("document.Delete(e.Id); log = e.Name;") == {"L19-read-after-delete"}
+    assert not hits("var n = e.Name; document.Delete(e.Id); log = n + other.e.Name;")
+    assert not hits("foreach (var e in a) { document.Delete(e.Id); } foreach (var e in c) { s += e.Name; }")
+    assert not hits("document.Delete(e.Id); e = Make(); s = e.Name;")
+
+
 def test_selftest():
     if not have_toolchain():
         return

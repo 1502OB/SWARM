@@ -320,7 +320,11 @@ After the write
 - write.json "result_source": "inferred" (no RUN line) is needs-review: the verifier checks every item live [A36].
 - A user sync mid-batch can make a committed write vanish: re-check before the verifier. Ask Jeremy not to sync
   during a batch.
-- Visual checks (export protocol, the only one):
+- Visual checks [J19, Jeremy 2026-12-16: "do not plot, check screenshots to save time"]: Revit checks use PNG
+  screenshots of the changed sheets/views from library/revit/export-view-images.cs (one revit-writer export stage,
+  several views per call), not PDF plots and no check-plot sets. The PDF protocol below is for plots Jeremy asked
+  for and for AutoCAD.
+- Plot / export protocol (the only one):
   Revit: a revit-writer export stage runs a read-only Document.Export + PDFExportOptions script
   (library/revit/export-visual-sheet.cs; one sheet per call, Combine=true so FileName is honoured, one PDF per sheet
   named by sheet number, no '&'; derive its task.json with make_task.py). Several sheets: ONE stage with
@@ -341,14 +345,17 @@ After the write
   (often /Rotate 270) only with tools/visual_crop.py (`--find "<text>"` crops around a string) [A45];
   visual-verifier never plots AutoCAD [A46].
   Geometry tasks: visual-verifier per task, then verifier. Light edits (text, sheet/title-block parameters):
-  verifier per task and ONE batch visual pass (visual-verifier batch mode) on the final plot set of the batch,
-  exported once per affected sheet; finish their verification only after the batch visual passes. PASS needs both API and visual evidence; PASS_API_ONLY counts as not passed in
+  verifier per task and ONE batch visual pass (visual-verifier batch mode) on one screenshot per affected sheet
+  (AutoCAD: the final plot set); finish their verification only after the batch visual passes. PASS needs both API and visual evidence; PASS_API_ONLY counts as not passed in
   the letter. A FAIL on an overall plan for tag/DFU overlap is a note [Q10].
-- SYNC B right after each verifier-PASS batch (never after a FAIL) [O35].
+- SYNC B right after each verifier-PASS batch (never after a FAIL) [O35]. Only when a write of ours is unsynced:
+  never right after Jeremy reopens the model, and a sync he asked for before a restart is void [J18]. Before the
+  sync run `python tools/verify_gaps.py <manifests> <PREFIX>`; name any gap in STATUS.md [O100].
 - After a task's verify is PASS, copy its script to library/<operation>-<task-id>.<ext> with a one-line header
   comment describing the operation (// for .cs, ; for .lsp).
-- Done means plotted: before telling Jeremy a batch is finished, plot EVERY sheet it touches (or the whole issue)
-  and review it yourself with `tools/contact_sheets.py <export dir> <out dir>` (6 sheets per image + plan renders),
+- Done means seen: before telling Jeremy a batch is finished, every sheet it touches has a reviewed screenshot.
+  Plot or file a set only on his word, never while hand items are open [J21]. When he asks for the plot, plot EVERY
+  sheet of the issue and have it reviewed with `tools/contact_sheets.py <export dir> <out dir>` (6 sheets per image + plan renders),
   after confirming each PDF's sheet number. Spot checks are not a set check.
 - After ANY drawing change, including the user's own hand edits, re-check the delta clouds and every value the letter
   quotes against the new plot [P7/Q21]. Embedded-Excel calcs have no text layer: read the render. Calcs read sizes
@@ -518,5 +525,13 @@ Plots, visuals and deliverables
   tasks precheck with `precheck_fast.py --task-id <id>` (latest version, O96; a task with a write log or debug
   history still goes to script-checker); writers read the prelude ids_file (O95).
   When the coordinator changes an intended value mid-task, expected.json and CHECK are regenerated together (A74).
+- PKP (2026-12-21; J16-J21, O97-O100, Q31/Q32, R211-R234):
+  Open decisions go on the tracker as questions; what no script can do goes in its manual list (J16). Once Jeremy says
+  "stop asking", decide from his earlier answers and log each choice in ASSUMPTIONS_<run>.md (item, decision, precedent, undo).
+  At intake of a new set run a full-set text sweep: internal notes, other editions, other jobs, contradictions (O97).
+  Placement: write first, then adjust from a screenshot (J17). Visual briefs give sheet XY, what must not change and a
+  control image (Q31); a "not visible" finding is confirmed by an API visibility query or a before/after pixel diff
+  before any fix task (Q32: GWVIS-T1 spent 4 versions on a misread).
+  Verify does not lapse under speed: PKP had no verify.json after QA-T1; run tools/verify_gaps.py before each sync (O100).
 - Workflows (when Jeremy asks for one): the serial Revit chain in pipeline order with offline prechecks/visuals in
   parallel; a failed cached step replays on resume, so change its prompt to force a re-run.

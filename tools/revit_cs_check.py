@@ -509,6 +509,37 @@ def rolled_back_on_dry(b, before):
     return found
 
 
+# L17-L19 (LESSONS O99, 2026-12-21): recorded API lessons that recurred in 24-071 PKP; warnings, one hit per rule.
+LEVEL_Z_RE = re.compile(r"\b(?:new\s+XYZ|Math\s*\.\s*Abs)\s*\([^;{}]*?\.\s*Elevation\b")
+LINK_INST_RE = re.compile(r"\bRevitLinkInstance\s+(\w+)\s*(?==|\bin\b)|\b(\w+)\s*=[^;=]*?\bas\s+RevitLinkInstance\b")
+LINK_OVR_RE = re.compile(r"\b[GS]etLinkOverrides\s*\(\s*(\w+)\s*(\.\s*Id\b)?")
+DELETE_ID_RE = re.compile(r"\.\s*Delete\s*\(\s*(\w+)\s*\.\s*Id\s*\)\s*;")
+
+
+def deleted_reads(b):
+    """[(offset, name)]: `x.<member>` read after Delete(x.Id) in the same block, before x is reassigned."""
+    out = []
+    for d in DELETE_ID_RE.finditer(b):
+        depth, end = 0, len(b)
+        for i in range(d.end(), len(b)):
+            if b[i] == "{":
+                depth += 1
+            elif b[i] == "}":
+                depth -= 1
+                if depth < 0:
+                    end = i
+                    break
+        name = re.escape(d.group(1))
+        body = b[d.end():end]
+        again = re.search(rf"\b{name}\s*=(?!=)", body)
+        if again:
+            body = body[:again.start()]
+        hit = re.search(rf"(?<![\w.]){name}\s*\.\s*(?!IsValidObject\b)\w+", body)
+        if hit:
+            out.append((d.end() + hit.start(), d.group(1)))
+    return out
+
+
 def lint(path: str, code: str, waivers_out=None, info=None):
     """(mode, errors, warnings). G-rule waivers that suppressed a hit are appended to waivers_out; info (a dict) gets
     transaction_mode_inferred when the header states no mode."""
@@ -622,6 +653,19 @@ def lint(path: str, code: str, waivers_out=None, info=None):
     elif pre_hit:
         add(l16, "L16-outer-catch", pre_hit[0], f"`{pre_hit[1].strip()}` runs before the first top-level try: move every "
             "Revit call (pre-checks included) inside the try so a throw reports its stage (R116)")
+    x = LEVEL_Z_RE.search(b)
+    if x:
+        add(warns, "L17-level-elevation", x.start(), "Level.Elevation can be survey-based: internal Z is "
+            "ProjectElevation (R34; PKP-M4-T1 read 47.00 for 159.18)")
+    insts = {n for g in LINK_INST_RE.findall(b) for n in g if n}
+    for x in LINK_OVR_RE.finditer(b):
+        if (x.group(2) and x.group(1) in insts) or re.search(r"inst", x.group(1), re.I):
+            add(warns, "L18-link-override-id", x.start(), "Get/SetLinkOverrides with a link INSTANCE id returns null: "
+                "use the RevitLinkType id (R158/R219; PKP-LV-T2 v1)")
+            break
+    for pos, name in deleted_reads(b)[:1]:
+        add(warns, "L19-read-after-delete", pos, f"`{name}` is read after Delete({name}.Id): InvalidObjectException; "
+            "store its id and name first (R119; PKP-R53-T1 v2)")
     g_err, g_warn, g_waived = gotchas(code, b, cleanup)
     errs += g_err
     warns += g_warn

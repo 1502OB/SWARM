@@ -246,7 +246,7 @@ Templates, types, source model
   read it back (B-P6.21 restroom came out 1:48 instead of 1:24) (R90).
 - Viewport types (and their title family) missing in the target: ElementTransformUtils.CopyElements from the source
   document in preflight, after a name pre-check (an existing name raises a duplicate-types dialog) (R91).
-- Reading the arch model: when the detached arch document is not open, fall back to the loaded link
+- Reading the arch model (scouts and planned cross-model copies only, R229): when the detached arch document is not open, fall back to the loaded link
   (RevitLinkInstance.GetLinkDocument), after checking the link transform is identity; report which was used (R92;
   written into VSV-ENL-T1.cs attempt 6, ran from the link).
 Exports, warnings, bridge
@@ -570,7 +570,7 @@ Exhibit / annotation checklist additions (RLV, POC):
 - No revision clouds in 3D views (R189, T4/T8): sheet-owned cloud around the viewport content, same revision.
 - Cloud merge (R190, T6/T9/T13): delete cascade ~22 ids (delta tag, sketch lines, sketch dims); gate overlap with
   the verifier's box incl. the arc margin, against every cloud in the view.
-- Clashing annotation is not created (R191, T3/T4/T5 verify FAIL on overlaps the dry run had reported).
+- SUPERSEDED 2026-12-16 by J17 (create, report the overlap, then move). Was: clashing annotation is not created (R191, T3/T4/T5 verify FAIL on overlaps the dry run had reported).
 - Type parameter specs (R192, T5/T6/T9): 230 V = 2475.699 internal; Number/Integer plain; read back; 0 left = FAIL.
 - HAND-line follow-ups start with find (R193, T7 was a NO_OP: T4 had already recreated the transitions).
 - Recreated fittings by role (R195, T4).
@@ -602,3 +602,28 @@ Exhibit / annotation checklist additions (RLV, POC):
   count by description in the same task.
 - Stale exports (O93): same byte size as the previous export after a change = stale; re-export to a new name.
 - Prelude returns are capped (~2.3 KB): full ids and cleanup params are in the ids_file the return names (O95).
+
+## Pacific Edge parking PKP (2026-12-21 roll-in; swarm/LESSONS.md R208-R234, J17-J19; retro/20261215-PKP-A.md, -B.md)
+Sticky schedules
+- One ViewSchedule sits on several buildings' P0 sheets: map ScheduleSheetInstances before any edit (R211/R213; six edits
+  leaked). Parking-only values go in a duplicate swapped onto our sheet; clean every cell of it (R214/R222).
+- Find cells by row label and column header (R212); edit the check block too. They do not recalculate: write results (R219).
+- A new ViewSchedule header is 1 x 1; InsertColumn leaves column 0 at width 0: grow from live counts, then set every
+  header width (R218). A second placement creates '<name> InternalN' schedules (R216).
+Title blocks, revisions, views
+- Duplicate title block delete: gate on dependents of the target minus those of the kept one; allow a revision-schedule
+  viewport with SheetId -1. It works by script (R208 corrected by R226; PKP-R53-T1).
+- A letter revision needs a single-value sequence ('B'); print the number in the dry run (R209).
+- Tags stay when a view filter hides their pipes: delete by connected system type, not family name (R215).
+- Sheet-owned linework is not copied by Duplicate: copy it, without images (R216).
+- Get/SetLinkOverrides take the link TYPE id. Grids or colour still printing are often HOST elements (R219).
+Pipes and families
+- Script-made pipes land on the active workset: set the equipment's workset (R219/R22).
+- Z: 25 gas elements were 112.18 ft low and passed; print level (ProjectElevation) + offset (R232).
+- Roof drains landed 0.55 ft high with no writable offset after 9 versions: probe one instance first (R233).
+- '22 wst__V - VENT' is classified Sanitary; an OtherPipe connector retypes a vent pipe (R234).
+- MEP_TAG can exist twice with different GUIDs: compare the parameter by GUID, not name (extends R185).
+Runs
+- Grouped annotation fails only at commit (R227). Measure after Commit in its own try (R228).
+- A 15 min dry-run hang ended in an out-of-memory crash; the version without link reads and with a 3-round handler cap ran
+  in 2 s (R229; which of the two caused it is not proven).

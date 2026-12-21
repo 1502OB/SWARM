@@ -81,7 +81,7 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   scoped "nothing left" checks; Comments keys first; combo wye probed and HAND CONNECT fallback; PLAN collects all
   errors; tag types checked for what they print; ChangeTypeId -1 = retyped in place; fall budget per main at plan time.
   2026-12-09 (WA16, R188-R195): meter FU refresh by disconnect/reconnect; no clouds in 3D views (sheet-owned instead);
-  cloud merges gate on the verifier's box; annotation that clashes in the dry run is not created; type parameters
+  cloud merges gate on the verifier's box; annotation that overlaps in the dry run is created, reported and moved after (J17, was R191); type parameters
   by spec with read-back; HAND-line follow-ups start with a find; recreated fittings verified by role.
   2026-12-10 (VCL): shared templates are edited with a preserve step (J10/R36 changed by Jeremy); link display copies
   via temp template + ApplyViewTemplateParameters (R158 corrected); scout what each target template controls (R196);
@@ -89,6 +89,11 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   2026-12-11 (VCB/B17): revision numbers via single-value sequences (R197); delete cascades accepted by relationship
   (R198); bump the marker on every edit (R199); counts by route (R200); title-block type from the target family
   (R201); link plan views listed by level (R202); add-in DLL compile errors = restart Revit, not a debug (O82).
+  2026-12-21 (24-071 PKP): place first, adjust after from a screenshot, never NO_GO on fit (J17/J19); shared sticky
+  schedules checked for placements and edited by row label (R211-R214, R221-R223); baselines from the write script (R220);
+  a committed write never returns FAILED (R228); no link-document reads or uncapped handlers in write scripts (R229);
+  Z printed as level + offset (R232); piping types by name and classification (R234). Details in scripting-lessons
+  "Pacific Edge parking PKP".
 
 ## Revision clouds via the API
 - Draw the boundary loop **CLOCKWISE**: bottom-left → top-left → top-right → bottom-right → back to bottom-left.

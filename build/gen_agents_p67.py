@@ -12,6 +12,7 @@ from gen_agents import (  # noqa: E402
     ACAD_GUARD, ACAD_GUARD_HOOK, ACAD_READ, ACAD_READ_OPS, COMMON, R, REVIT_CODE_READ, REVIT_SERIAL, MAN, PROJECT_GUARD, REVIT_READ, SKILLS_DIR, SWARM, fm,
     hooks, write,
 )
+from swarm_paths import CLAUDE, fwd  # noqa: E402
 
 INPUTS = f"{SWARM}/inputs"
 CROPS = f"{SWARM}/crops"
@@ -24,8 +25,21 @@ open_file get_page_count get_page_information list_markups_in_pdf get_markup_sha
 get_markup_state create_markup_thumbnail search get_bookmarks
 """.split()]
 OUTPUT = f"{SWARM}/output"
-PCR_SKILL = (f"{SKILLS_DIR}/synced/676e33ed-2bf9-4d9f-8b67-7695f8e9bc0d_"
-             "93d96abd-82f7-451b-b27f-57f50d762922/plan-check-response-letter")
+
+
+def _pcr_skill():
+    """Installed plan-check-response-letter skill folder. claude.ai syncs it under a per-user <ids> folder that moved
+    from skills/synced to plugins/synced (LESSONS O98), so it is looked up when the agents are generated."""
+    name = "plan-check-response-letter"
+    for pat in (f"plugins/synced/*/{name}/skills/{name}", f"skills/synced/*/{name}"):
+        hits = [p for p in sorted(CLAUDE.glob(pat)) if (p / "scripts" / "build_letter.py").is_file()]
+        if hits:
+            return fwd(hits[-1])
+    print("WARNING: plan-check-response-letter skill not found; response-writer gets a placeholder path")
+    return f"{fwd(CLAUDE)}/plugins/synced/<ids>/{name}/skills/{name}"
+
+
+PCR_SKILL = _pcr_skill()
 M365_READ = [M + n for n in "outlook_email_search read_resource get_me".split()]
 # Read-only Teams and Egnyte (Jeremy, 2026-11-02). The connector also holds send/write scopes (Mail.Send, Files.ReadWrite),
 # so read-only is enforced by these tool lists: no send/draft/reply/post/upload/move/delete tool is ever listed.
@@ -347,6 +361,14 @@ every task for it is blocked with that reason.
     item; every AutoCAD write task's expected.json carries the scout's entity/layer/DBMOD baseline (O91/O92).
   * Write the task table so tools/plan_table.py turns it into the run queue (task id, depends on, gate, sheets
     columns; README queue section); the orchestrator runs `run_queue.py <q> init --from-table` (O94).
+- 2026-12-21 (24-071 PKP; LESSONS O97/R211/R217/R221/R231-R234/J17):
+  * Give ids, not display names, for views, levels and schedules (R217). Schedule items in expected.json are row label +
+    column header + value, taken from the request, never from the script's cell map (R221).
+  * A schedule placed on other buildings' sheets is an Open question or a duplicate swapped onto our sheet (R211/R214).
+  * Routing tasks carry the standing constraints (vertical vents only at walls/columns, no runs over stairs) and the
+    scout's footprints; a new kind of routing is one pilot first (R231/J6). A family whose Z cannot be set is a question.
+  * Placement is two tasks: minimal place, then adjust from a screenshot (J17).
+  * New sets: the full-set text sweep (O97) runs before the plan.
 - Anything you classified with low confidence goes under Open questions; plan only the confident changes.
 - DFU / pipe-size cascades: trace from a fresh dump taken after the latest edits (never an earlier cascade JSON).
   Enter each fixture as a source, read each label's value at its leader-arrow tip, match labels by location (not
@@ -408,6 +430,9 @@ wording Jeremy approved. Every claim not backed by a PASS verify (or flagged in 
 goes into {OUTPUT}/claims_checklist.md (internal: comment no., claim, evidence or what is missing), never into the
 letter. If a comment has no response you are allowed to write, do not build the letter: reply with the comment
 numbers that need Jeremy. In final mode docx_check.py must report no bracketed text at all.
+Shared documents (LESSONS J20, Jeremy 2026-12-16): response text that goes into a document others open (the architect's
+MEP response file, a letter sent out) follows final mode too: no PENDING or ASSUMED tags and no highlights. Statements
+not yet on the sheets go into a separate review list for Jeremy.
 
 ## Transmittal
 Write {OUTPUT}/transmittal.txt: To/Cc (from the review thread participants if known, else blank lines), Subject,

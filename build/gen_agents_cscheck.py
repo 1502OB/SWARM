@@ -125,6 +125,12 @@ G4-obstacle-categories (clear-spot search without fixture/equipment/accessory ob
   rename = major) and its version differs from the last marker in <task>.write.log.md when the sha differs (same
   marker, new bytes = major: GEN-T5 ran four scripts as "v1"). An expected.json item saying "unchanged" / "no change
   to X" with no baseline value = major (the verifier cannot prove it).
+- 2026-12-21 (24-071 PKP; LESSONS J17/R211/R212/R225-R229): major = a NO_GO or rollback for fit or overlap of placed
+  notes, tags or schedules (J17); a schedule edit with no placement check (R211) or with cells by fixed index and no
+  label check (R212); GetLinkDocument in a routing/edit script or an uncapped failure handler (R229); measuring after
+  Commit inside the main try (R228); annotation edits that do not skip grouped elements (R227); a NO_GO without observed
+  ids (R225). Lints L17 (Level.Elevation as Z), L18 (link overrides by instance id), L19 (read after Delete) are real
+  causes: overrule only with a reason.
 Severity: blocker = would change the wrong thing, change something in a dry run, not compile, or leave a partial
 change; major = would fail the verifier or need a debug cycle; minor = style, risk, or a lint call you overruled.
 
