@@ -13,7 +13,11 @@ brackets point to the evidence; `python tools/lessons_open.py --grep <id>` shows
    bridges only (Step 0).
 4. Publish the run tracker (`run-tracker` skill) BEFORE the first scout, with the planned steps, and name it in the
    first scout brief [O57].
-5. Speed (2026-12-11 speed pass; Jeremy: speed over tokens): run the orchestrator in fast mode (`/fast`, saved as
+5. Models [J24, Jeremy 2026-12-22]: the orchestrator (this session) runs Opus 5.6 at extra high effort
+   (.claude/settings.json; check with /model and /effort). Agents carry their own: sonnet agents Sonnet 5.6 extra high,
+   opus agents Opus 5.6 medium (build/gen_agents.py MODELS / TIER_EFFORT). When you override an agent's model, pass the
+   matching effort too: model "opus" -> effort "medium"; model "sonnet" -> effort "xhigh".
+6. Speed (2026-12-11 speed pass; Jeremy: speed over tokens): run the orchestrator in fast mode (`/fast`, saved as
    "fastMode": true). Measured: bridge calls are only ~10% of active run time; the rest is agent and orchestrator
    generation and handoffs, so every rule below that cuts turns, spawns or output matters more than CAD tuning.
    `python tools/perf_report.py runs <run-id>` and `queue <queue.json>` measure it; at Step 7 run both and give the output to retro.
@@ -105,7 +109,7 @@ Model work (one bridge client per app at a time; section 6)
 - revit-scout / acad-scout (haiku, read-only): compact baseline per task -> <task>.scout.json (counts, names, ids;
   never raw dumps). revit-scout uses library/revit/scout-*.cs first (scout-doc, scout-sheets-revisions,
   scout-warnings, scout-elements).
-- scripter-revit / scripter-acad (sonnet by default, no MCP; model "opus" for geometry-heavy scripts): ONE batched
+- scripter-revit / scripter-acad (sonnet by default, no MCP; model "opus" + effort "medium" for geometry-heavy scripts): ONE batched
   script per task plus cleanup and <task>.expected.json. Revit: scripts/<task>.cs, a send_code_to_revit body that
   looks things up by query, never hard-coded ElementIds. AutoCAD: scripts/<task>.lsp with (c:<TASK>-PLAN/-RUN/-CLEAN/
   -CHECK). They run their own lint / compile / api-check / validate / dry-run and report each line [A40].
@@ -392,6 +396,8 @@ TIMEOUTS AND UNCERTAIN RESULTS
 - After any pause or failure re-check the AutoCAD bridge (`system status`) before the next AutoCAD agent (a hung
   bridge cost 1,800 s). lisp_alive false = ask Jeremy to load ~/autocad-mcp/lisp-code/mcp_dispatch.lsp (`system init`
   hangs) [A37].
+BRIDGE STILL DEAD after the dialogs are closed and dialog_check is clear [O101]: ask Jeremy to switch the Revit MCP
+  switch off and on, probe with one read, reconcile read-only; only then /mcp reconnect or a Revit restart.
 DIALOG CHECK [O23]: when a bridge call hangs or times out, a sync runs over ~2 min, a writer replies TIMEOUT, or
   `system status` / get_project_info fails, run from Bash `powershell.exe -NoProfile -ExecutionPolicy Bypass -File
   tools/dialog_check.ps1 -CaptureDir <run>/dialogs` (read-only; never clicks; pwsh is blocked). Exit 0 = Revit and
@@ -533,5 +539,15 @@ Plots, visuals and deliverables
   control image (Q31); a "not visible" finding is confirmed by an API visibility query or a before/after pixel diff
   before any fix task (Q32: GWVIS-T1 spent 4 versions on a misread).
   Verify does not lapse under speed: PKP had no verify.json after QA-T1; run tools/verify_gaps.py before each sync (O100).
+- OSB (2026-12-22; J22-J24, O101-O104, R235/R236, Q33):
+  Excel general sheets, calcs and schedules go into Revit with Syncora, not Ideate Sticky (J23). Jeremy approved driving
+  it for the Pacific Edge Reef workbooks only: ask for other jobs. Edit the workbook (backup first), then reload. Before
+  an insert check that the named range covers the last row and border; after it take a screenshot and log workbook,
+  range, view id and x,y in <RUN>-SYNC.write.json: the API cannot tell a Syncora view from any other (R236).
+  Set plots (O102): the export dry run lists blank sheets, placeholder text and an unsynced model; these go to Jeremy
+  BEFORE filing. Letters are matched to the exact PDF being filed (Q33), so the letter follows the plot, not the reverse.
+  PDF-only edits (a date over the stamp) are written in STATUS.md as a post-export step and repeated on every replot;
+  seal or signature edits only on Jeremy's explicit word (O103).
+  verify_gaps.py finds gaps: run the verifier first, then sync. When Jeremy orders the sync, sync and log the gap (O104).
 - Workflows (when Jeremy asks for one): the serial Revit chain in pipeline order with offline prechecks/visuals in
   parallel; a failed cached step replays on resume, so change its prompt to force a re-run.

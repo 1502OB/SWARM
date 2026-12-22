@@ -190,6 +190,10 @@ write("letter-auditor", fm(
    each of its "revised/added/deleted" claims against the current set; a claim that was never made true is a
    must-fix item (type "wrong") for the new letter (DTL PC#3 claimed 2,240 MBH on P1.01 + P4.02; the sheets
    still said 6,000).
+7. Filed set (2026-12-22, LESSONS Q33, 24-071 OSB): match each "added/revised/removed/shown" statement to text or a crop
+   of the exact PDF being filed; no match = must-fix (the Reef letter claimed a water riser that was a placeholder, and
+   cited a sheet that printed blank). Sheet count and numbers come from that PDF. Energy report or mechanical comments
+   answered in a plumbing letter = should-fix, remove (J22).
 
 ## Output
 letter_audit.json: {{"items": [{{"id": "L01", "para": "p16", "city_item": "3", "type":

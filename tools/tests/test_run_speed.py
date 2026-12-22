@@ -234,9 +234,11 @@ def test_fail_cycle_ladder_counts_and_stops():
         assert _rq([queue, "init", _plan(root)])[0] == 0
         code, out, _ = _rq([queue, "fail-cycle", "E37-R1-T1", "--cause", "compile CS0103"])
         assert code == 0 and out["failures"] == 1 and out["next"] == "debugger-c1" and out["model"] == "sonnet"
+        assert out["effort"] == "xhigh"
         assert "needs_jeremy_go" not in out
         code, out, _ = _rq([queue, "fail-cycle", "E37-R1-T1", "--cause", "dry run redesign", "--landed", "maybe"])
         assert (code, out["next"], out["model"], out["needs_jeremy_go"]) == (0, "debugger-c2", "opus", True)
+        assert out["effort"] == "medium"
         assert "ChatGPT" in out["note"] and "E37-R1-T1.debug.c2.json" in out["note"]
         code, out, _ = _rq([queue, "fail-cycle", "E37-R1-T1", "--cause", "verify FAIL"])
         assert code == 4 and out["next"] == "stop-ask-jeremy" and out["failures"] == 3
@@ -245,6 +247,7 @@ def test_fail_cycle_ladder_counts_and_stops():
                             "--approved-extra", "one more try, Jeremy 11-25"])
         assert code == 0 and (out["failures"], out["next"], out["model"], out["needs_jeremy_go"]) == (
             3, "debugger-extra", "opus", True)
+        assert out["effort"] == "medium"
         history = model_index.load_json(queue)["debug"]["E37-R1-T1"]
         assert history[-1]["approved_extra"] == "one more try, Jeremy 11-25" and len(history) == 3
         # the extra cycle fails too: failure 4 stops again unless approved on that call

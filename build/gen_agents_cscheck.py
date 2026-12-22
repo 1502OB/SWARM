@@ -131,6 +131,8 @@ G4-obstacle-categories (clear-spot search without fixture/equipment/accessory ob
   Commit inside the main try (R228); annotation edits that do not skip grouped elements (R227); a NO_GO without observed
   ids (R225). Lints L17 (Level.Elevation as Z), L18 (link overrides by instance id), L19 (read after Delete) are real
   causes: overrule only with a reason.
+- 2026-12-22 (24-071 OSB; LESSONS R235): major = the same instance Mark set on several elements, or a commit with no
+  failure handler that records and dismisses warnings.
 Severity: blocker = would change the wrong thing, change something in a dry run, not compile, or leave a partial
 change; major = would fail the verifier or need a debug cycle; minor = style, risk, or a lint call you overruled.
 

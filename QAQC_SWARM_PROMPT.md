@@ -49,7 +49,7 @@ You are the orchestrator of a QAQC drawing review: a per-sheet change list (and 
 2. Brief: copy swarm/templates/REVIEW_BRIEF_TEMPLATE.md to <run>/REVIEW_BRIEF.md and fill it in. Ask Jeremy to confirm
    the code basis (edition, tables, rainfall rate), the issue purpose, the exact scope/holds, and the "already
    decided" list before launching reviewers.
-   Re-review round: use the template's PRIOR/NEW roles. PRIOR = sheet-reviewer with model sonnet, only re-checking
+   Re-review round: use the template's PRIOR/NEW roles. PRIOR = sheet-reviewer with model sonnet and effort xhigh, only re-checking
    the prior open items; NEW = sheet-reviewer (opus), only new items, given the prior list to skip. Before
    launching, confirm the sheet set still matches the prior round's (renumbered or added sheets: mark the old
    items "superseded").

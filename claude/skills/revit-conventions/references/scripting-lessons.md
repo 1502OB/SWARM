@@ -627,3 +627,11 @@ Runs
 - Grouped annotation fails only at commit (R227). Measure after Commit in its own try (R228).
 - A 15 min dry-run hang ended in an out-of-memory crash; the version without link reads and with a 3-round handler cap ran
   in 2 s (R229; which of the two caused it is not proven).
+
+## Pacific Edge Reef sheets OSB (2026-12-22 roll-in; swarm/LESSONS.md R235, R236, O101-O104; retro/20261221-OSB.md)
+- Three hose bibbs with the same instance Mark "HB-1" raised a duplicate-Mark dialog at commit and the call timed out at
+  300 s: use Type Mark, and a failure handler on every commit (R235). The rolled-back dry run could not show it.
+- Syncora (firm add-in, own MCP): syncora_status, syncora_list_excel_sheets, syncora_insert_excel (named range, "x,y"
+  inches, top-left) work; syncora_list_sheets gave no reply on R25. Views are linked and reload from the live workbook;
+  a range one row short drops the bottom border (R236). Old sticky placements are removed, the shared schedules stay.
+- A sync can wait on "Instance of link needs Coordination Review" past 300 s and still go through: check IsModified.

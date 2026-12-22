@@ -61,16 +61,16 @@ AGENT_LIMIT = 20
 PROJECT_FIELDS = ("project_folder", "project_number", "revit_document_id", "acad_document_id")
 
 DEBUG_LADDER = (
-    {"failure": 1, "next": "debugger-c1", "model": "sonnet",
+    {"failure": 1, "next": "debugger-c1", "model": "sonnet", "effort": "xhigh",
      "note": "script-debugger (sonnet), cycle 1: writes scripts/{task}.v<n>.* and manifests/{task}.debug.json"},
-    {"failure": 2, "next": "debugger-c2", "model": "opus",
+    {"failure": 2, "next": "debugger-c2", "model": "opus", "effort": "medium",
      "note": "script-debugger with model override opus, ChatGPT second opinion (mcp__chatgpt__chatgpt, logged in "
              "manifests/{task}.chatgpt.json), writes manifests/{task}.debug.c2.json"},
     {"failure": 3, "next": "stop-ask-jeremy", "model": None,
      "note": "ladder exhausted: stop and show Jeremy the causes; mark {task} FAIL unless he approves one more "
              "cycle (then re-run fail-cycle with --approved-extra \"<his words>\")"},
 )
-DEBUG_EXTRA = {"next": "debugger-extra", "model": "opus",
+DEBUG_EXTRA = {"next": "debugger-extra", "model": "opus", "effort": "medium",
                "note": "Jeremy approved an extra cycle: script-debugger with model override opus, writes "
                        "manifests/{task}.debug.c{n}.json"}
 DEBUG_LADDER_DOC = """Debug ladder: the single source of truth is DEBUG_LADDER, applied by `run_queue.py fail-cycle`.
@@ -335,6 +335,7 @@ def fail_cycle(queue, task, cause, landed=None, approved_extra=None, now=0.0):
         entry.update(next=DEBUG_EXTRA["next"], model=DEBUG_EXTRA["model"], approved_extra=approved_extra.strip(),
                      approved_at=now)
         result = {"task": task, "failures": entry["failure"], "next": entry["next"], "model": entry["model"],
+                  "effort": DEBUG_EXTRA["effort"],
                   "note": DEBUG_EXTRA["note"].format(task=task, n=entry["failure"])}
         if (landed or entry.get("landed")) in ("yes", "maybe"):
             result["needs_jeremy_go"] = True
@@ -351,6 +352,8 @@ def fail_cycle(queue, task, cause, landed=None, approved_extra=None, now=0.0):
     history.append(entry)
     result = {"task": task, "failures": failures, "next": step["next"], "model": step["model"],
               "note": step["note"].format(task=task, n=failures)}
+    if step.get("effort"):
+        result["effort"] = step["effort"]
     if landed in ("yes", "maybe"):
         result["needs_jeremy_go"] = True
     return result

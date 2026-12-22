@@ -196,20 +196,12 @@ COMMON_OFFLINE = COMMON[:_P0] + COMMON[_P1:_M0] + COMMON[_M1:]
 # mechanical work (extraction, executing prepared scripts, checking expected.json, and writing scripts by
 # default since 2026-11-02; the orchestrator passes model "opus" for geometry-heavy scripts); "opus" for
 # review and judgment (requirements, revision planning, response letters).
-MODELS = ("haiku", "sonnet", "opus")
-
-
-# 2026-12-11 speed pass (tools/perf_report.py; Jeremy: speed over tokens). Output tokens (mostly thinking) dominate an
-# agent's wall time, so mechanical agents run at low effort and extraction/scripting at medium; judgment agents keep
-# the session default. Agents not listed inherit the session effort.
-EFFORT = {
-    "revit-ops": "low", "acad-ops": "low", "filer": "low", "snapshot-taker": "low",
-    "revit-writer": "low", "acad-writer": "low", "excel-writer": "low",
-    "verifier": "low", "visual-verifier": "low", "markup-locator": "low",
-    "revit-scout": "medium", "acad-scout": "medium", "scripter-revit": "medium", "scripter-acad": "medium",
-    "script-checker": "medium", "doc-scout": "medium", "email-scout": "medium", "comment-tracker": "medium",
-    "set-assembler": "medium", "spec-checker": "medium", "presubmittal-checker": "medium", "retro": "medium",
-}
+# 2026-12-22 (Jeremy, LESSONS J24): the tier name in each fm() call maps here to a pinned model and one effort per tier:
+# sonnet agents = Sonnet 5.6 extra high, opus agents = Opus 5.6 medium. Haiku agents were not part of that and keep the
+# 2026-12-11 efforts below. The orchestrator is the main session: Opus 5.6 extra high in .claude/settings.json.
+MODELS = {"haiku": "haiku", "sonnet": "claude-sonnet-5-6", "opus": "claude-opus-5-6"}
+TIER_EFFORT = {"sonnet": "xhigh", "opus": "medium"}
+EFFORT = {"filer": "low", "snapshot-taker": "low", "revit-scout": "medium", "acad-scout": "medium"}
 # Skills injected at startup (frontmatter `skills:`) instead of a Skill tool round trip on every spawn (~1,000 Skill
 # turns measured). Only firm skills by bare name; plugin skills (autocad-mcp-drafting) still load with the Skill tool.
 PRELOAD = {
@@ -228,9 +220,10 @@ PRELOAD_NOTE = "preloaded at startup (frontmatter `skills:`): do not call the Sk
 
 def fm(name, desc, tools, model, extra=""):
     assert model in MODELS, f"{name}: model {model!r} violates the model policy"
-    eff = f"effort: {EFFORT[name]}\n" if name in EFFORT else ""
+    effort = TIER_EFFORT.get(model) or EFFORT.get(name)
+    eff = f"effort: {effort}\n" if effort else ""
     sk = ("skills:\n" + "".join(f"  - {s}\n" for s in PRELOAD[name])) if name in PRELOAD else ""
-    return (f"---\nname: {name}\ndescription: {json.dumps(desc)}\ntools: {', '.join(tools)}\nmodel: {model}\n"
+    return (f"---\nname: {name}\ndescription: {json.dumps(desc)}\ntools: {', '.join(tools)}\nmodel: {MODELS[model]}\n"
             f"{eff}{sk}{extra}---\n\n")
 
 
@@ -575,8 +568,8 @@ The `acad-conventions` skill is {PRELOAD_NOTE}.
 DEBUG_LADDER = """Debug ladder (the only one; `run_queue.py fail-cycle <task> --cause "..."` counts it and prints the next step).
 Every failure of a task counts: compile error at the writer, dry run that misses its GO conditions (a dry-run-driven
 redesign too), writer failed/rolled_back, verifier FAIL.
-  failure 1 -> script-debugger cycle 1 (sonnet). Writes <task>.debug.json.
-  failure 2 -> script-debugger cycle 2 on opus (model override), with ONE ChatGPT second opinion. Writes
+  failure 1 -> script-debugger cycle 1 (Sonnet 5.6, xhigh). Writes <task>.debug.json.
+  failure 2 -> script-debugger cycle 2 on opus (model override, effort medium), with ONE ChatGPT second opinion. Writes
                <task>.debug.c2.json and <task>.chatgpt.json.
   failure 3 -> STOP (fail-cycle exits 4): Jeremy decides - change the approach (fewer/simpler legs, a manual list),
                hand-fix, mark FAIL, or approve one more cycle (`fail-cycle --approved-extra "<his words>"`).
@@ -1010,6 +1003,9 @@ SCRIPTER_REVIT_OUT = f"""   - Revit: {SCRIPTS}/<task-id>.cs — the body of `pub
          Hangs (R229): no GetLinkDocument, failure handlers capped at 3 rounds, routing scripts with a time budget (60 s).
          Systems (R234): assert name AND classification; leave an OtherPipe connector unconnected (it retypes the pipe).
          Delete gates (R226): dependents of the target minus dependents of the kept element, never sheet-wide seeds.
+       * 2026-12-22 (24-071 OSB, LESSONS R235): a callout label shared by several elements (HB-1) goes in Type Mark, never
+         the same instance Mark (the duplicate-Mark dialog froze the bridge 300 s). Every script that commits attaches a
+         failure handler that records and dismisses warnings; a rolled-back dry run never shows the commit dialog.
      Also write {SCRIPTS}/<task-id>.cleanup.cs that deletes exactly the created elements, taking their ids from
      `parameters` (string ids), and returns what it deleted.
 """
@@ -1370,6 +1366,8 @@ The `revit-conventions` skill is {PRELOAD_NOTE}.
   listed as HAND/skip in expected.json; otherwise NO_GO with the skip reasons (QA-T5, EZ-T5). A return "COMMITTED,
   measure failed" is status success with the failed measure in the log: never re-run it. Screenshots for visual checks
   use {LIBRARY}/revit/export-view-images.cs (several sheets/views per call); PDFs only for a plot Jeremy asked for.
+- 2026-12-22 (24-071 OSB; LESSONS O102): the dry run of a set plot reports Document.IsModified, sheets with no viewport,
+  schedule or note, and sheets with PLACEHOLDER / TBD / FLAG text. Report them; the orchestrator decides before the run.
 - {REVIT_SERIAL}
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", REVIT_SAVE_RULE)}

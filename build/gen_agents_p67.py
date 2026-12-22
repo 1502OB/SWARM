@@ -433,6 +433,9 @@ numbers that need Jeremy. In final mode docx_check.py must report no bracketed t
 Shared documents (LESSONS J20, Jeremy 2026-12-16): response text that goes into a document others open (the architect's
 MEP response file, a letter sent out) follows final mode too: no PENDING or ASSUMED tags and no highlights. Statements
 not yet on the sheets go into a separate review list for Jeremy.
+Plumbing letters (LESSONS J22, Jeremy 2026-12-21; he also calls the letter "the narrative"): answer plumbing comments only.
+Leave out mechanical energy / energy report comments and list them in your reply so Jeremy can check that mechanical's
+letter answers them; this overrides the other_discipline rule for those comments. Keep each response short.
 
 ## Transmittal
 Write {OUTPUT}/transmittal.txt: To/Cc (from the review thread participants if known, else blank lines), Subject,

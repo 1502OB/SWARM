@@ -94,6 +94,8 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   a committed write never returns FAILED (R228); no link-document reads or uncapped handlers in write scripts (R229);
   Z printed as level + offset (R232); piping types by name and classification (R234). Details in scripting-lessons
   "Pacific Edge parking PKP".
+  2026-12-22 (24-071 OSB): shared labels in Type Mark, a warning-dismissing failure handler on every commit (R235);
+  Syncora inserts are range-checked, screenshotted and logged (R236).
 
 ## Revision clouds via the API
 - Draw the boundary loop **CLOCKWISE**: bottom-left → top-left → top-right → bottom-right → back to bottom-left.

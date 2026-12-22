@@ -340,6 +340,9 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 | J19 | Visual checks use screenshots of the changed views/sheets, not PDF plots; no check-plot sets. | Jeremy 2026-12-16, PKP | → orchestrator prompt, visual-verifier, revit-writer (library/revit/export-view-images.cs) |
 | J20 | Response text in shared documents is clean: no PENDING/ASSUMED tags or highlights; open statements go in a separate review list. | Jeremy 2026-12-16, PKP | → response-writer |
 | J21 | No plotting or re-filing until Jeremy says so, and not while hand items are open. | Jeremy 2026-12-12, WA17 | → orchestrator prompt |
+| J22 | Plumbing response letters ("the narrative") skip mechanical energy / energy report comments and keep responses short. | Jeremy 2026-12-21, 24-071 OSB | → response-writer, letter-auditor |
+| J23 | Excel general sheets feed Revit through Syncora, not Ideate Sticky. Approved for the Pacific Edge Reef workbooks; ask for other jobs. | Jeremy 2026-12-21, 24-071 OSB | → orchestrator prompt |
+| J24 | Models: sonnet agents run Sonnet 5.6 at extra high effort, opus agents Opus 5.6 at medium, the orchestrator Opus 5.6 at extra high. Replaces the low/medium efforts of the 12-11 speed pass (O90) for those agents. | Jeremy 2026-12-22 | → build/gen_agents.py, .claude/settings.json, run_queue ladder, orchestrator prompt |
 
 
 ## 2026-11-02 fold-in pass
@@ -1032,3 +1035,22 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
 - Open: export-view-images.cs has compiled but not run live (its source PKP-IMG-T1 did); a crop box for it (Q32); a precheck
   for read-only library exports that stays valid across tasks (O66: screenshots NOT_RUN on EZ-T2/T5/T8).
 - Files: build/lessons_2026-12-21.py; backup build/backup_2026-12-21/.
+
+## 2026-12-22 roll-in: 24-071 OSB, Reef sheets + letter (retro/20261221-OSB.md)
+- R235 Shared callout labels go in Type Mark; every commit has a failure handler that records and dismisses warnings.
+  R227 recurred: the rolled-back dry run could not show the dialog. (HB-T2, 300 s timeout)
+- R236 Syncora inserts: named range covers the last row and border, screenshot after, one log entry each. (16 inserts, none
+  logged; borders cut on several tables)
+- O101 Bridge still dead after the dialogs are closed: Revit MCP switch off/on, probe, reconcile, before a restart.
+- O102 A set plot's dry run lists blank sheets, placeholders and an unsynced model before filing. O87/O88 recurred. (Transout
+  #69 first plot: R-P0.01 blank, riser placeholder, unsynced)
+- O103 PDF-only edits are a logged post-export step repeated on every replot. (stamp date, 13 sheets)
+- O104 Gaps from verify_gaps.py are verified before the sync; an ordered sync goes ahead with the gap logged. O100
+  recurred: 2 of 17 model writes had a verify.json (the run started before the tool existed).
+- Q33 Every letter statement is matched to the exact PDF being filed. Extends P9/O86. (water riser, stamp date, R-P0.01)
+- Rolled into: scripter-revit, script-checker, revit-writer, letter-auditor, response-writer, revit-conventions,
+  MARKUP_SWARM_PROMPT sections 1, 8 and 13. Model policy J24 in the generator; fail-cycle prints the effort.
+- Open, Jeremy decides: does "skip dry runs" also cover deletes and geometry? R54 says never skip; writers did it three
+  different ways (SET-T1, NAM-T1, RMV-T2/T3). Suggested: skip only for renames, parameter sets and grouping.
+- Open: O102 checks in a library plot script; a revit_cs_check lint for R235.
+- Files: build/lessons_2026-12-22.py; backup build/backup_2026-12-22/.
