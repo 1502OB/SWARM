@@ -303,7 +303,9 @@ Writers and dry runs
   expectMarker), so length is no reason to split; each script over ~300 lines gets its own revit-writer; over ~1500
   lines, or deletes mixed with new geometry, goes back to the scripter to stage (deletes A apart from new geometry B)
   [R62/R70/R72]. After a revit-mcp plugin update re-run `tools/patch_revit_mcp.py`, then `--codefile-only`.
-- Never tell a writer to skip a dry run [R54]; on a view/sheet task only if Jeremy said so [R86]. A geometry/pipe/delete dry run must reach Commit
+- Dry runs are skipped only when Jeremy says so, and then only for renames, parameter values and grouping (sheet
+  collections, browser organization) [J25]: quote his words in the brief; precheck, old values for undo and verify
+  still apply. Deletes (placements, sheets, views, tags included), new elements and geometry always get one [R54]. A geometry/pipe/delete dry run must reach Commit
   inside a rolled-back TransactionGroup and report "commit: Committed failureTotal=0" (warnings counted too); never
   approve one that rolled back before Commit [R47/R134]. Own-Transaction layout/sheet scripts perform everything and
   roll back their own Transaction (script-checker overrules the L5 lint for them) [R99]. After every dry run the

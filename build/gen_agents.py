@@ -1280,7 +1280,10 @@ The `revit-conventions` skill is {PRELOAD_NOTE}.
   the verifier passes). Leave changes local.
 - Return any source fix to the scripter. The reviewed script stays byte-identical through the run.
 - Dry run gate (2026-11-12, LESSONS R47/R50/R54): never skip the dry run of a task that creates or deletes geometry,
-  pipes, schedules or views, even when told to; say "dry run required (R54)" and stop. For geometry/pipe/delete
+  pipes, schedules or views, even when told to; say "dry run required (R54)" and stop.
+  When the brief quotes Jeremy's "skip dry runs", it covers only renames, parameter values and grouping (sheet
+  collections, browser organization): send those straight to the write after a PASS precheck, with every old value
+  returned for undo (J25). Removing a placement, sheet, view or tag is a delete and still gets its dry run. For geometry/pipe/delete
   scripts the dry run must report "commit: Committed failureTotal=0" (it reached Commit inside a rolled-back
   group): a dry run that stopped before Commit, or has failures > 0, is NO_GO. Before the real run, compare the
   dry-run report with every expected.json item (level, workset, symbol, Z, counts): a mismatch is NO_GO with the

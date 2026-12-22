@@ -12,7 +12,8 @@ description: Firm rules for changing a Revit model through the revit-mcp bridge 
   invent a revision; edit an element another user has borrowed (check WorksharingUtils.GetCheckoutStatus in the
   dryrun: Revit raises an editing-request dialog that blocks the bridge); edit a view template shared by other views
   WITHOUT a preserve step (copy its values onto the other views first, read back none changed; J10/R36 as changed
-  2026-12-09: Jeremy edits the shared template, no per-building copies); declare a class in a script (the code is a method body); skip the dry run, or write
+  2026-12-09: Jeremy edits the shared template, no per-building copies); declare a class in a script (the code is a method body); skip the dry run (only on Jeremy's word, and only for renames,
+  parameter values and grouping: J25), or write
   geometry/pipes/deletes after a dry run that stopped before Commit (it must commit inside a rolled-back
   TransactionGroup and report failureTotal=0: references/scripting-lessons.md "P71", R47/R54).
 - **Irreversible, and how it is softened:** deletes cannot be undone by cleanup, so the restore point is the ACC
