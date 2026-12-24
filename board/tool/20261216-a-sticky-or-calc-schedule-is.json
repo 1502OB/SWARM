@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "A sticky or calc schedule is often placed on several buildings' sheets. Editing a cell changes every sheet that shows it.",
+ "do": "List all ScheduleSheetInstances of the schedule first; if one is outside the task's sheets, edit a duplicate placed on your sheet, or ask.",
+ "tags": [
+  "SetCellText",
+  "ScheduleSheetInstance"
+ ],
+ "by": "scout",
+ "source": "PKP-R9-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "A new ViewSchedule in Revit 2025 has a header of one row and one column, not one column per field.",
+ "do": "Read the live counts and grow both with InsertRow / InsertColumn; set every column width; never assert a starting size.",
+ "tags": [
+  "ViewSchedule.CreateSchedule",
+  "InsertColumn"
+ ],
+ "by": "debugger",
+ "source": "PKP-EJ-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

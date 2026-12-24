@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "An Element object is dead after Document.Delete, or after a rollback of its creation. Reading even its Id then throws InvalidObjectException.",
+ "do": "Copy ids and values into plain variables before the delete or commit, and use only those afterwards.",
+ "tags": [
+  "document.Delete",
+  "InvalidObjectException"
+ ],
+ "by": "debugger",
+ "source": "PKP-R53-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

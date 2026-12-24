@@ -63,3 +63,6 @@ claude/hooks/__pycache__/
 
 # revit_cs_check --emit-file combined prelude scripts (2026-12-11)
 .emit/
+
+# Notice board: facts about one model stay local (2026-12-23); board/tool/ is shared
+board/model/

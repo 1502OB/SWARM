@@ -52,6 +52,11 @@ CS_CHECK = script(sw("tools/revit_cs_check.py"))
 # 2026-11-20 (LESSONS R58): scripter + script-debugger run the Revit API member checker themselves.
 REVIT_API_CHECK = script(path_re(CLAUDE, "skills/revit-api/scripts/revit_api_check.py"))
 
+# 2026-12-23 (LESSONS O105/J26): board lookup for the script agents (read-only `for`; posting goes through facts.json);
+# the review seats stamp their own review.
+BOARD = script(sw("tools/board.py"), r"for ")
+REVIEW = script(sw("tools/review_gate.py"), r"(risk|finish) ")
+
 PROFILES = {
     "doc-scout": [
         script(sw("tools/pdf_intake.py"), r"(scan|crop|find) "),
@@ -71,13 +76,14 @@ PROFILES = {
     "snapshot-taker": [script(sw("tools/snapshot_backup.py"))],
     "visual-verifier": [script(sw("tools/visual_crop.py"))],
     "script-debugger": [script(sw("tools/lspcheck.py")), script(sw("validate.py")),
-                        script(sw("tools/lsp_lint.py")), script(sw("tools/lsp_dryrun.py"))] + LSP_CHECKS + [CS_CHECK, REVIT_API_CHECK],
+                        script(sw("tools/lsp_lint.py")), script(sw("tools/lsp_dryrun.py"))] + LSP_CHECKS + [CS_CHECK, REVIT_API_CHECK, BOARD],
     "filer": [script(sw("tools/file_deliverable.py"))],
     # 2026-11-06: scripter checks its own AutoLISP before handing it back (lint + headless dry run on a drawing copy)
     "scripter": [script(sw("tools/lsp_lint.py")), script(sw("tools/lsp_dryrun.py")),
-                 script(sw("validate.py")), script(sw("tools/verify_probe.py"))] + LSP_CHECKS + [CS_CHECK, REVIT_API_CHECK],
+                 script(sw("validate.py")), script(sw("tools/verify_probe.py"))] + LSP_CHECKS + [CS_CHECK, REVIT_API_CHECK, BOARD],
     # 2026-11-11: offline gate before any Revit run; revit-writer compiles the exact file right before its dry run
-    "script-checker": [CS_CHECK, script(sw("validate.py"))],
+    "script-checker": [CS_CHECK, script(sw("validate.py")), BOARD],
+    "reviewer": [REVIEW, BOARD, REVIT_API_CHECK],
     "revit-writer": [script(sw("validate.py")), CS_CHECK],
     # 2026-11-09: writers keep validate.py; acad-writer adds the DSD writer and the attempt-log merge
     "acad-writer": [script(sw("validate.py")), script(sw("tools/acad_dsd.py")), script(sw("tools/merge_ops.py"))],
@@ -139,6 +145,9 @@ def main():
         "set-assembler": f"{SHEET} render|zoom|text <args>, or python .../swarm/tools/set_assemble.py diff|index <args>",
         "script-checker": "python .../swarm/tools/revit_cs_check.py <script.cs> [--json <out.json>] [--quiet], or "
                           "python .../swarm/validate.py <schema> <file>",
+        "reviewer": "python .../swarm/tools/review_gate.py finish <review.json> <script.cs> | risk <script.cs>, python "
+                    ".../swarm/tools/board.py for <task.json> <script.cs>, or python .../.claude/skills/revit-api/scripts/"
+                    "revit_api_check.py <Type.Member> ...",
         "revit-writer": "python .../swarm/validate.py <schema> <file>, or python .../swarm/tools/revit_cs_check.py "
                         "<script.cs> [--quiet]",
     }.get(profile, "nothing (no help text for this profile)")

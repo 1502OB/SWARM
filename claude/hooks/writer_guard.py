@@ -29,6 +29,9 @@
    `writer_guard.py scripter|script-debugger` (Jeremy D1) on Write|Edit: Edit only swarm/scripts/*.lsp and the
    agent's own manifests (<task-id>.expected.json; debugger also .debug.json, .debug.c<n>.json and .chatgpt.json); Write only into swarm/scripts/ and
    those manifests. Paths come from hooks/paths.py (SWARM_HOME, else ~/swarm).
+7. (2026-12-23, Jeremy) hard stops from run_stops.py, after every other check passed: a 4th different version of a
+   task's script does not run live without his go (Revit and AutoCAD), and the real run of a high-risk Revit script
+   needs its two reviews. revit-ops cannot sync while writes are unverified. State: swarm/locks/*.jsonl, *_approved.txt.
 Exit code 2 blocks the call and feeds stderr back to the agent.
 """
 import json
@@ -38,6 +41,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import run_stops  # noqa: E402  (2026-12-23: version stop, sync stop, review gate)
 from guardlib import lisp_command_strings, revit_code, strip_cs, strip_lisp_comments  # noqa: E402
 from paths import SWARM, fwd, norm  # noqa: E402  (2026-11-09: no hard-coded user folder)
 
@@ -164,6 +168,7 @@ def main():
         why = revit_open_problem(code)
         if why:
             block(why)
+        live_stops([(str(ti.get("codeFile") or ""), code)], ti.get("parameters"), revit=True)
 
     if app == "acad":
         short = tool[len(prefix):]
@@ -186,7 +191,29 @@ def main():
                 why = acad_text_problem(text, is_library=Path(where).as_posix().lower() == SWARM_LIB.lower())
                 if why:
                     block(f"{where}: {why}")
+            live_stops([(f, t) for f, t in texts if re.search(r"/scripts/[^/]+\.lsp$", fwd(f), re.IGNORECASE)])
     sys.exit(0)
+
+
+TX_RE = re.compile(r"\b(Transaction|SubTransaction|TransactionGroup)\b")
+
+
+def live_stops(scripts, parameters=None, revit=False):
+    """Version stop, then (Revit) the review gate; the versions count only when the whole call is let through."""
+    ran = []
+    for path, code in scripts:
+        key = run_stops.script_key(code, path)
+        if not key or (revit and not TX_RE.search(strip_cs(code))):
+            continue  # library, cleanup and read-only probe scripts are not task versions
+        digest = run_stops.fingerprint(path, code)
+        why = run_stops.version_problem(key, digest)
+        if why is None and revit:
+            why = run_stops.review_problem(key, code, path, parameters, digest)
+        if why:
+            block(why)
+        ran.append((key, digest))
+    for key, digest in ran:
+        run_stops.record_version(key, digest)
 
 
 # ---- scripter / script-debugger file writes (Jeremy D1, 2026-11-09). `writer_guard.py scripter|script-debugger`
@@ -197,15 +224,18 @@ def main():
 # The hook payload carries no task id, so "own manifests" = the manifest kinds that agent produces, in a project's
 # manifests folder (swarm/<project>/manifests or the legacy swarm/manifests), named <task-id>.<kind>.json.
 OWN_MANIFESTS = {
-    "scripter": ("expected",),
-    "script-debugger": ("debug", "expected", "chatgpt"),  # chatgpt: cycle-2 second opinion log (R100, 2026-11-20)
+    "scripter": ("expected", "facts"),  # facts: notice board entries (2026-12-23, tools/board.py)
+    "script-debugger": ("debug", "expected", "chatgpt", "facts"),  # chatgpt: cycle-2 second opinion log (R100, 2026-11-20)
     # 2026-11-11: the offline Revit script gate writes its verdict only; it never touches a script.
-    "script-checker": ("precheck",),
+    "script-checker": ("precheck", "facts"),
+    # 2026-12-23 (J26): the two review seats write their review only.
+    "review-code": ("review-code", "facts"),
+    "review-design": ("review-design", "facts"),
 }
 # 2026-11-25 (LESSONS R117, retro 20261120-ATZ P8): debug cycles after the first write <task>.debug.c<n>.json so
 # cycle 1 is never overwritten and the R100 ladder can be counted from the files.
 OWN_MANIFEST_PATTERNS = {"script-debugger": (r"debug\.c[1-9][0-9]?",)}
-READ_ONLY_SCRIPT_AGENTS = ("script-checker",)
+READ_ONLY_SCRIPT_AGENTS = ("script-checker", "review-code", "review-design")
 TASK_FILE = r"[A-Za-z0-9][A-Za-z0-9._-]*"
 
 
@@ -220,8 +250,8 @@ def script_file_problem(agent, tool, path):
     if manifest.match(target):
         return None
     if agent in READ_ONLY_SCRIPT_AGENTS:
-        return (f"{agent} may {tool} only its own manifests (<project>/manifests/<task-id>.precheck.json); it never "
-                "changes a script: report the fix in precheck.json for the scripter")
+        return (f"{agent} may {tool} only its own manifests (<project>/manifests/<task-id>.{OWN_MANIFESTS[agent][0]}"
+                f".json); it never changes a script: report the fix in {OWN_MANIFESTS[agent][0]}.json for the scripter")
     if tool == "Edit":
         if re.match(rf"^{re.escape(root)}/scripts/{TASK_FILE}\.(?:lsp|cs)$", target):
             return None
@@ -333,6 +363,11 @@ def ops_main():
     why = revit_open_problem(code)
     if why:
         block(why)
+    if re.search(r"\bSynchronizeWithCentral\b", strip_cs(code)):
+        m = run_stops.COMMENT_RE.search(code)
+        why = run_stops.sync_problem(m.group(1) if m else "")
+        if why:
+            block(why)
     sys.exit(0)
 
 

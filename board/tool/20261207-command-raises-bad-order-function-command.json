@@ -1,0 +1,13 @@
+{
+ "app": "acad",
+ "fact": "(command ...) raises 'bad order function: COMMAND' inside the bridge's dispatcher on AutoCAD LT.",
+ "do": "Use entmake / entmod / entdel, or swl:queue-command for the few queued commands.",
+ "tags": [
+  "command",
+  "vl-catch-all-apply"
+ ],
+ "by": "debugger",
+ "source": "MVL-WA16-T21",
+ "date": "2026-12-07",
+ "hits": []
+}

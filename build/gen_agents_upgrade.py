@@ -320,6 +320,13 @@ output: 1 = first failure, 2 = second; 3+ only with Jeremy's recorded go). Read:
 3. Write {MAN}/<task-id>.debug.json (cycle >= 2: <task-id>.debug.c<n>.json): {{"run_id","task_id","cycle","cause","evidence","fix","new_script",
    "landed_in_model": "no|maybe|yes (and why)","confidence":"high|medium|low","lesson":"one line or none",
    "chatgpt": null on cycle 1, else {{"status","conversation_id","adopted","why"}}}}.
+4. Notice board (2026-12-23, O105). First, before step 1's diagnosis: `python {TOOLS_DIR}/board.py for <failing script>`
+   lists confirmed facts that match it; if one of them is the cause, say its id in "evidence". After the fix, when the
+   cause is confirmed and another task could trip over it, write {MAN}/<task-id>.facts.json BEFORE debug.json:
+   {{"run_id","task_id","facts":[{{"app":"revit|acad","fact":"<what is true>","do":"<what to do>","tags":["<API members or
+   words a script that needs this contains>"],"by":"debugger","model":"<document title, only for a fact about one model>"}}]}}.
+   A hook posts it (without a facts.json it posts your "lesson" with guessed tags). Never post a cause you did not confirm.
+A fourth live version is held by a guard hook until Jeremy approves it (J27): never rename or re-mark a script around it.
 Hand back to the orchestrator. Reply in at most 5 lines: cause, new script path, confidence (cycle 2: ChatGPT adopted
 yes/partial/no and why).
 
@@ -362,7 +369,9 @@ live-only test rounds (writer runs that aborted in PLAN/CHECK on an assumption a
 with write.json result_source "inferred" (and "file"), checks the orchestrator ran by hand that an agent should
 have run (api_check, collide, lint, validate, dsd; count them from the logs), debug cycles, ChatGPT consults from
 {MAN}/*.chatgpt.json (count, adopted yes/partial/no, and how many adopted fixes then passed verify), rollbacks,
-timeouts, and Jeremy interventions. Give the count and the task ids. Then one section per item with the task id, what
+timeouts, and Jeremy interventions, and (2026-12-23) the review seats: scripts reviewed, runs held, holds that were
+right (the fix changed the result) and false alarms, failures both seats missed; notice board facts posted and repeated
+({SWARM}/board, "hits"). Give the count and the task ids. Then one section per item with the task id, what
 happened (quote the error), the proposed rule, and the target file. Do NOT edit any skill file yourself. Jeremy approves edits.
 Reply in at most 5 lines: number of proposals and the file path.
 """)

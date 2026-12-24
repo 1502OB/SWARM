@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "swarm two-seat review (<task-id>.review-code.json / <task-id>.review-design.json, 2026-12-23 J26)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run_id", "task_id", "seat", "verdict", "findings", "noticed"],
+  "properties": {
+    "run_id": {"type": "string", "minLength": 1},
+    "task_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
+    "seat": {"type": "string", "enum": ["review-code", "review-design"]},
+    "verdict": {"type": "string", "enum": ["RUN", "FIX", "PROBE"]},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["line", "what", "consequence", "confidence", "action"],
+        "properties": {
+          "line": {"type": ["integer", "null"]},
+          "what": {"type": "string", "minLength": 10},
+          "consequence": {"type": "string", "minLength": 5},
+          "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+          "action": {"type": "string", "minLength": 5},
+          "resolved": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["by", "evidence"],
+            "properties": {
+              "by": {"type": "string", "enum": ["scout", "debugger", "verifier", "jeremy"]},
+              "evidence": {"type": "string", "minLength": 3}
+            }
+          }
+        }
+      }
+    },
+    "noticed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what"],
+        "properties": {
+          "what": {"type": "string", "minLength": 3},
+          "handled": {"type": "string"}
+        }
+      }
+    },
+    "script": {"type": "string", "description": "stamped by review_gate.py finish"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "stamped by review_gate.py finish"},
+    "carried": {"type": "array"}
+  }
+}

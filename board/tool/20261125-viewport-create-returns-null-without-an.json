@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "Viewport.Create returns null without an error for a view just copied with CopyElements.",
+ "do": "Call document.Regenerate() before Viewport.Create and null-check the result.",
+ "tags": [
+  "Viewport.Create",
+  "CopyElements"
+ ],
+ "by": "debugger",
+ "source": "OSM-SHT-T1",
+ "date": "2026-11-25",
+ "hits": []
+}

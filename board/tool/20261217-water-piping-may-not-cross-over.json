@@ -1,0 +1,15 @@
+{
+ "app": "revit",
+ "fact": "Water piping may not cross over a stair. A clash check against pipes only does not see it.",
+ "do": "Get stair and shaft footprints from a scout before routing and report every segment that crosses one.",
+ "tags": [
+  "Pipe.Create",
+  "route",
+  "riser",
+  "heater"
+ ],
+ "by": "jeremy",
+ "source": "PKP-WH-T4",
+ "date": "2026-12-17",
+ "hits": []
+}

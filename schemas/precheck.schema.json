@@ -163,6 +163,10 @@
           },
           "fix": {
             "type": "string"
+          },
+          "handled": {
+            "type": "string",
+            "description": "J28: a minor finding that predicts a crash names the line that handles it"
           }
         }
       }

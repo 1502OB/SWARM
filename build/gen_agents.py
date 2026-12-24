@@ -181,6 +181,15 @@ Never save, sync, or close the Revit model or the DWG. Never call say_hello (mod
 Logs: a log file shared with other agents (e.g. a run's writer_log.md) is append-only: Read it, then Write the old
 text plus your entry, or write your own <task-id> file. Never overwrite another agent's entries (22-001: a writer
 wiped the run log and had to rebuild it from memory).
+Notice board (2026-12-23, O105): it outlives runs and projects. "Notice board" lines in your brief or in checker output
+are facts another agent confirmed: use them, and say so if one is wrong. When YOU confirm something the next agent could
+trip over (how Revit, AutoCAD or a tool really behaves, or a surprising fact about this model), write
+{MAN}/<task-id>.facts.json at once, before you go on:
+{{"run_id","task_id","facts":[{{"app":"revit|acad|any","fact":"<what is true>","do":"<what to do about it>",
+"tags":["<API members or words a script that needs this would contain>"],"by":"probe|debugger|verifier|scout|reviewer",
+"model":"<document title, only if it is about this one model>"}}]}}
+Confirmed only (you read it, probed it or saw it fail), one fact per entry, no client details in facts without "model".
+A hook posts it; if it answers "not posted", fix the entry.
 Your final reply to the orchestrator is at most 5 lines: status, manifest path, and any problem."""
 
 # 2026-11-25 (swarm review): agents with no Revit/AutoCAD MCP tools (scripters, script-checker, script-debugger) skip
@@ -212,6 +221,8 @@ PRELOAD = {
     "scripter-revit": ["revit-conventions", "revit-api"],
     "scripter-acad": ["acad-conventions", "autocad-api"],
     "script-checker": ["revit-conventions"],
+    "review-code": ["revit-conventions"],
+    "review-design": ["revit-conventions"],
     "revision-planner": ["revit-conventions"],
     "snapshot-taker": ["acad-conventions"],
 }
@@ -1160,6 +1171,9 @@ SCRIPTER_LESSONS = {"revit": f"""## Lessons (in the skills since 2026-11-05)
 SCRIPTER_INPUTS = f"""## Inputs
 The orchestrator gives you a task id, goal, and the exact input files (task.json, scout.json if a scout ran).
 Read those; do not look for a scout manifest that was not listed.
+Before you write the script run `python {SWARM}/tools/board.py for {MAN}/<task-id>.task.json` (notice board: confirmed
+facts that match this task). revit_cs_check / lsp_lint print the facts that match the finished script: go through each
+line and either follow it or say in your reply why it does not apply.
 
 """
 SCRIPTER_FIXES = """## After a failure
@@ -1279,6 +1293,10 @@ The `revit-conventions` skill is {PRELOAD_NOTE}.
 - The model is workshared on ACC: never Save, SynchronizeWithCentral, or relinquish (revit-ops does that after
   the verifier passes). Leave changes local.
 - Return any source fix to the scripter. The reviewed script stays byte-identical through the run.
+- Hard stops (2026-12-23, J26/J27; the guard hook applies them to every call): "VERSION STOP" = this task already ran
+  its allowed number of different scripts live; "REVIEW GATE" = the real run of a high-risk script lacks a clear
+  review-code / review-design for these exact bytes (its dry run is allowed). Never rename, re-mark, split or retype a
+  script to get past one: write write.json status "failed" with the message as error (NO_GO), release the lock, report.
 - Dry run gate (2026-11-12, LESSONS R47/R50/R54): never skip the dry run of a task that creates or deletes geometry,
   pipes, schedules or views, even when told to; say "dry run required (R54)" and stop.
   When the brief quotes Jeremy's "skip dry runs", it covers only renames, parameter values and grouping (sheet
@@ -1473,6 +1491,10 @@ Load the `anthropic-skills:autocad-mcp-drafting` skill first (Skill tool); the `
   post_warnings null with "audit not readable" and record DBMOD at the first and last call. If the snapshot lives
   in the project folder, use the path the orchestrator gives (O69), never swarm/snapshots/ by default.
   not reload or edit around it yourself.
+
+Hard stop (2026-12-23, J27; the guard hook applies it to every load): "VERSION STOP" = this task already ran its allowed
+number of different scripts live. Never rename or copy a script to get past it: write.json status "failed" with the
+message as error, release the lock, report. Jeremy decides.
 
 {COMMON.replace("Never save, sync, or close the Revit model or the DWG.", ACAD_SAVE_RULE)}
 """)

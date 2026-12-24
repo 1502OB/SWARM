@@ -1,0 +1,14 @@
+{
+ "app": "revit",
+ "fact": "Schedule header cells can hold only spaces. Taking the last character of TrimEnd() then throws IndexOutOfRange.",
+ "do": "Skip a cell when its trimmed text is empty before you index, split or cut it.",
+ "tags": [
+  "TrimEnd",
+  "GetCellText",
+  "SetCellText"
+ ],
+ "by": "debugger",
+ "source": "PKP-R48-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

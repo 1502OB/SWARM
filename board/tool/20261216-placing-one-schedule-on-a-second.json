@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "Placing one schedule on a second sheet makes Revit create extra '<name> Internal1' ViewSchedules, so the ViewSchedule count grows by more than your copies.",
+ "do": "Compare id sets, not counts, and accept new schedules whose name is the placed name plus 'Internal<n>' or that are title-block revision schedules.",
+ "tags": [
+  "ScheduleSheetInstance.Create",
+  "ViewSchedule count"
+ ],
+ "by": "debugger",
+ "source": "PKP-SP-T5",
+ "date": "2026-12-16",
+ "hits": []
+}

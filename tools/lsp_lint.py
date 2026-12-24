@@ -434,6 +434,10 @@ def main():
                 print(f"  ... {len(warnings) - 25} more warnings")
     if as_json:
         print(json.dumps(report, indent=1))
+    else:  # 2026-12-23 (O105): matching notice board facts
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import board
+        board.print_notes(args)
     sys.exit(1 if bad else 0)
 
 

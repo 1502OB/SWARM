@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "NewTeeFitting refuses a plumb branch on a sloped pipe: 'angle too small or too large'.",
+ "do": "Read the run's slope first; use the wye method in library/revit/pipe-branch-to-main.cs or list the tee as a hand item.",
+ "tags": [
+  "NewTeeFitting",
+  "BreakCurve"
+ ],
+ "by": "debugger",
+ "source": "P71-SAN-T1",
+ "date": "2026-11-20",
+ "hits": []
+}

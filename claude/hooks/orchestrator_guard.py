@@ -10,10 +10,15 @@ One exception for Revit worksharing (Jeremy, 2026-11-02; he authorized Claude to
 transactionMode "none" and no parameters. Only the comment varies, limited to plain characters (no quotes or
 backslashes), so the call can do nothing but SynchronizeWithCentral with relinquish-all. Subagents still cannot
 sync (writer_guard / revit_readonly_code_guard block it). Exit code 2 blocks the call.
+2026-12-23 (Jeremy, J27): the sync is also held while a successful Revit write has no newer verify.json
+(run_stops.sync_problem); put the task prefix in the comment so the right project is checked.
 """
 import json
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 MAIN_ALLOWED = {
     # AutoCAD: bridge health and reconnect (Step 0), plus the open drawing's name for project.json.
@@ -76,7 +81,12 @@ def main():
     if tool == SYNC_TOOL:
         why = sync_problem(ti)
         if why is None:
-            sys.exit(0)
+            import run_stops
+            stop = run_stops.sync_problem(SYNC_RE.fullmatch(_ws(str(ti["code"]))).group(1))
+            if stop is None:
+                sys.exit(0)
+            sys.stderr.write(f"BLOCKED by orchestrator_guard: {stop}\n")
+            sys.exit(2)
         sys.stderr.write(f"BLOCKED by orchestrator_guard: the only Revit code the orchestrator may run is the sync "
                          f"template in orchestrator_guard.py ({why}). Delegate anything else.\n")
         sys.exit(2)

@@ -1046,6 +1046,9 @@ def main(argv):
         print(json.dumps(res))
     else:
         report(res, quiet)
+    if not library and not quiet:  # 2026-12-23 (O105): matching notice board facts; stderr keeps --evidence JSON clean
+        import board
+        board.print_notes(paths + ([options["--task-json"]] if "--task-json" in options else []), sys.stderr)
     if out:
         Path(out).write_text(json.dumps(res[0] if len(res) == 1 else res, indent=2), encoding="utf-8")
     if any(r["status"] == "FAIL" for r in res):

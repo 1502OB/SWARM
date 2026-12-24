@@ -40,6 +40,11 @@
             "type": "command",
             "command": "python \"$HOME/.claude/hooks/lsp_lint_hook.py\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "python \"$HOME/.claude/hooks/board_hook.py\"",
+            "timeout": 20
           }
         ]
       }

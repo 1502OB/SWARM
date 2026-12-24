@@ -1,0 +1,15 @@
+{
+ "app": "revit",
+ "fact": "Level.Elevation can be measured from the survey point. Internal Z, which Pipe.Create and XYZ use, is Level.ProjectElevation.",
+ "do": "Take every Z from Level.ProjectElevation and print it as level + offset in the dry run. Never convert with a typed constant.",
+ "tags": [
+  "Level.Elevation",
+  ".Elevation",
+  "Pipe.Create",
+  "ProjectElevation"
+ ],
+ "by": "probe",
+ "source": "PKP-M4-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

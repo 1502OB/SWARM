@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "Deleting a title block also deletes its own revision schedule, that schedule's viewport and a graphics style.",
+ "do": "Accept a cascade by relationship: the target's GetDependentElements, not a list of categories.",
+ "tags": [
+  "GetDependentElements",
+  "OST_TitleBlocks"
+ ],
+ "by": "debugger",
+ "source": "PKP-R14-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

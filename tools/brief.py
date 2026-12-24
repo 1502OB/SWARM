@@ -9,8 +9,8 @@ Prints the brief (or, with --write, writes <project>/manifests/briefs/<stage>.<a
 Facts: run id, task id, stage/attempt/lane/kind, <PROJECT> expanded, task_prefix, the input files that exist
 (<manifests>/<task-id>.* and scripts/<task-id>.*), the task.json operation line and the newest script's line-1 marker
 and line-2 parameter header quoted verbatim (O72), pre_warnings from the previous write in this run (R145/R154),
-scout facts from the model index limited to the task's lookup_scopes, and the earlier debug/write/verify files of a
-retried task.
+scout facts from the model index limited to the task's lookup_scopes, the earlier debug/write/verify files of a
+retried task, and the notice board facts that match the task and its newest script (tools/board.py, O105).
 """
 import argparse
 import json
@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board  # noqa: E402
 import model_index  # noqa: E402
 import run_queue  # noqa: E402
 
@@ -37,9 +38,11 @@ MODE_RULES = {
     "export": "Export only: read-only script, no model or drawing change, never save or sync.",
     "publish": "Publish only: no drawing change, never save.",
 }
+BOARD_AGENTS = ("scripter-revit", "scripter-acad", "script-checker", "script-debugger", "revit-scout", "acad-scout",
+                "review-code", "review-design")
 MAX_FILES = 40
 MAX_ENTRIES = 30
-HISTORY_KINDS = re.compile(r"\.(debug(\.c\d+)?|write(\.attempt\d+)?|verify|chatgpt|precheck(\.v\d+)?)\.json$|"
+HISTORY_KINDS = re.compile(r"\.(debug(\.c\d+)?|write(\.attempt\d+)?|verify|chatgpt|precheck(\.v\d+)?|review-code|review-design)\.json$|"
                            r"\.write\.log\.md$")
 
 
@@ -157,6 +160,11 @@ def facts(queue, name):
     if task is not None and agent in ("revit-writer", "acad-writer", "verifier", "revit-scout", "acad-scout"):
         out.append("Scout facts (model index, this task's lookup_scopes only):")
         out += [f"  {line}" for line in scout_facts(queue, task)]
+    if agent in BOARD_AGENTS:
+        known = board.notes([p for p in (task_path, header[0] if header else None) if p and p.is_file()])
+        if known:
+            out.append("Notice board (confirmed facts that match this task; use them):")
+            out += [f"  {line}" for line in known]
     retried = len(stage["attempts"]) > 1 or (queue.get("debug") or {}).get(task_id)
     if retried:
         prior = [p for p in files if HISTORY_KINDS.search(p.name)]

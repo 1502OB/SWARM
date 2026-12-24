@@ -3,7 +3,8 @@
     python ~/swarm/tools/verify_gaps.py <manifests folder> <TASK PREFIX> [--since YYYY-MM-DDTHH:MM]
 
 A task counts when <task>.write.json says "success". Read-only export tasks (IMG, PDF, VIS, EXP in the id, or an id
-ending in "pub") are skipped. PASS_API_ONLY and FAIL results are printed as they are: this checks that a verify ran,
+ending in "pub") are skipped. Since 2026-12-23 the sync itself is held on a gap (claude/hooks/run_stops.py, J27);
+this command shows the list beforehand. PASS_API_ONLY and FAIL results are printed as they are: this checks that a verify ran,
 not that it passed. Exit 1 when there is a gap or an unreadable file, 2 on bad arguments. Read-only.
 """
 import json

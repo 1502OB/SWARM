@@ -4,6 +4,7 @@
 
 When <file.json> is a <task-id>.expected.json and the sibling <task-id>.task.json exists, that task.json is also
 validated against schemas/task.schema.json and the two task_id values must be equal (LESSONS A40).
+A precheck.json may not list a predicted crash as a minor finding without saying where it is handled (LESSONS J28).
 Exit 0 = valid, 1 = invalid (one line per error on stdout), 2 = usage error or unreadable JSON.
 Supports the subset the swarm schemas use: type (incl. lists like ["integer","null"]), enum, required,
 properties, additionalProperties: false, items, minItems, minLength, pattern. "{}" accepts any value.
@@ -92,6 +93,16 @@ def sibling_task_errors(path, data):
     return errs
 
 
+def crash_rule_errors(path, data):
+    """<id>.precheck.json: a minor finding that predicts a crash holds the run or carries "handled": "line <n> ..."."""
+    if not re.search(r"\.precheck(\.v\d+)?\.json$", os.path.basename(path), re.IGNORECASE) or not isinstance(data, dict):
+        return []
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
+    import crash_rule
+    minor = [f for f in data.get("findings") or [] if isinstance(f, dict) and f.get("severity") == "minor"]
+    return crash_rule.problem(minor, "$.findings (minor)")
+
+
 def main():
     if len(sys.argv) != 3:
         print(__doc__.strip().splitlines()[2].strip())
@@ -103,7 +114,7 @@ def main():
         sys.exit(2)
     errors = []
     check(data, schema, "$", errors)
-    errors += sibling_task_errors(sys.argv[2], data)
+    errors += sibling_task_errors(sys.argv[2], data) + crash_rule_errors(sys.argv[2], data)
     if errors:
         print(f"INVALID {sys.argv[2]} ({len(errors)} error(s)):")
         for e in errors:

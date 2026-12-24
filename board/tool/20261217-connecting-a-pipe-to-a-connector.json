@@ -1,0 +1,14 @@
+{
+ "app": "revit",
+ "fact": "Connecting a pipe to a connector of another system retypes the pipe, and a piping system type's name can disagree with its classification.",
+ "do": "Pick the system type by name and SystemClassification together, and re-read the system of every new pipe after connecting.",
+ "tags": [
+  "PipingSystemType",
+  "ConnectTo",
+  "SystemClassification"
+ ],
+ "by": "debugger",
+ "source": "PKP-GW-T2",
+ "date": "2026-12-17",
+ "hits": []
+}

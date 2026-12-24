@@ -116,6 +116,9 @@ Model work (one bridge client per app at a time; section 6)
 - script-checker (sonnet, no MCP): offline gate for every Revit .cs before its writer (compile exactly as the bridge,
   contract lint, gotcha rules G1/G2 = FAIL unless waived, G3/G4 = warnings it reviews, review against
   task.json/expected.json) -> <task>.precheck.json.
+- review-code + review-design (opus, no MCP; J26): the two-seat review of every HIGH-RISK Revit script (new piping,
+  deletes, family placement, schedule cells, view templates) before its real run -> <task>.review-code.json and
+  <task>.review-design.json. Section 7 "Two-seat review".
 - revit-writer / acad-writer (sonnet): take the lock, re-query targets, dry run, then the whole batch in ONE call;
   log to <task>.write.json. On failure record and stop, no blind retries; release the lock even after a failure.
   Never save, change the user's view or layout.
@@ -277,6 +280,27 @@ Before any writer (all must hold):
   --fast-precheck`): exit 0 = PASS written (checker "precheck_fast": low-risk operation, no Delete/Create/Move/Copy/
   LoadFamily/ChangeTypeId calls, compile + lint fully clean), 3 = "needs script-checker: <why>" -> send script-checker,
   2 = a precheck exists / bad input (`--replace` keeps the old one as .precheck.v<n>.json).
+- Two-seat review (2026-12-23, J26; blind test: this pair found 5 of 10 past failure causes, script-checker alone 2).
+  `python tools/review_gate.py risk <script.cs> ...` says which scripts need it; the queue adds the two stages itself when
+  a script-*/debug-* stage finishes with pass ("reviews" in its output). Run them next to the precheck and the dry run:
+  only the REAL run waits (writer_guard refuses it with "REVIEW GATE" until both cover the exact bytes).
+  * Batch: ONE review-code and ONE review-design agent for all ready scripts, up to 10 each. A batch of ten cost about
+    25k tokens per script and seat; a script sent alone 70-135k. Wait a few minutes for the next scripts before
+    sending one alone.
+  * FIX: findings go to the scripter (script-debugger if it already ran live) for a new version; then resume the SAME
+    reviewer (SendMessage) with the new file for its second look. PROBE: send the scout with the exact query, then
+    `review_gate.py resolve <review.json> --finding <n> --by scout --evidence "<file, what it showed>"`. You think the
+    reviewer is wrong: a scout reading or Jeremy settles it, never your own opinion.
+  * Small later edits (at most 25 changed lines, no new kind of risk): `review_gate.py carry <review.json> <new.cs>`
+    for both seats instead of a new review.
+- Crash rule (J28): a checker or reviewer who writes that a script would throw or crash holds the run. validate.py and
+  review_gate.py reject it as a side note unless it names the line that handles it.
+- Notice board (2026-12-23, O105; tools/board.py, folder board/): facts agents confirmed, kept across runs, sessions and
+  projects. A hook posts every <task>.facts.json and debug lesson; briefs, revit_cs_check and lsp_lint print the facts that
+  match. Without queue briefs, run `python tools/board.py for <task.json>` yourself and paste the lines into the scout's
+  and planner's prompt. When Jeremy corrects something that will come up again, post it the same minute:
+  `board.py post --by jeremy --app revit --fact "..." --do "..." --tags "..." --source <task>`. A model fact marked
+  RECHECK is re-read by the next scout (`confirm` or `retire`). No client details in facts without --model.
 - Revit: <task>.precheck.json from script-checker (or precheck_fast) must be PASS. A PASS is reused as long as the script, cleanup,
   task.json and expected.json bytes and the toolchain are unchanged (across sessions too); library scripts carry a
   library precheck once per toolchain. After ANY edit of a script or expected.json, re-run script-checker; writers
@@ -355,8 +379,11 @@ After the write
   (AutoCAD: the final plot set); finish their verification only after the batch visual passes. PASS needs both API and visual evidence; PASS_API_ONLY counts as not passed in
   the letter. A FAIL on an overall plan for tag/DFU overlap is a note [Q10].
 - SYNC B right after each verifier-PASS batch (never after a FAIL) [O35]. Only when a write of ours is unsynced:
-  never right after Jeremy reopens the model, and a sync he asked for before a restart is void [J18]. Before the
-  sync run `python tools/verify_gaps.py <manifests> <PREFIX>`; name any gap in STATUS.md [O100].
+  never right after Jeremy reopens the model, and a sync he asked for before a restart is void [J18].
+  SYNC STOP (2026-12-23, J27): the guard refuses the sync while a successful Revit write has no newer verify.json. Put
+  the task PREFIX in the sync comment, check first with `python tools/stops.py status <PREFIX>`, and verify what it lists
+  (tools/verify_probe.py is the quick way). Only when Jeremy orders the sync anyway:
+  `python tools/stops.py approve-sync <PREFIX> --words "<his words>"` (one sync), and name the gap in STATUS.md.
 - After a task's verify is PASS, copy its script to library/<operation>-<task-id>.<ext> with a one-line header
   comment describing the operation (// for .cs, ; for .lsp).
 - Done means seen: before telling Jeremy a batch is finished, every sheet it touches has a reviewed screenshot.
@@ -388,6 +415,10 @@ DEBUG LADDER (the only one; build/gen_agents.py DEBUG_LADDER generates it into t
   writer runs it. ChatGPT answers are suggestions: their members still go through the checkers and never replace a
   gate. Every cycle, one-line fixes too, gets its debug file with the run id. Add every lesson other than none to
   LESSONS.md (R/A rows) and to the scripters' lessons in build/gen_agents.py; retro proposes skill rules at the end.
+VERSION STOP (2026-12-23, J27): writer_guard counts the different scripts a task has run live, dry runs included, and
+  refuses the 4th, with or without a run queue. Show Jeremy the causes so far and the simplest way out (fewer legs, a
+  manual list, a hand fix). His go for one more: `python tools/stops.py approve-version <task> --words "<his words>"`
+  (fail-cycle --approved-extra does it too). Never rename, split or re-mark a script to get around it.
 TIMEOUTS AND UNCERTAIN RESULTS
 - write.json status "timeout", a writer reply "TIMEOUT", or any uncertain result holds its lane: `finish <stage>
   uncertain`, run the DIALOG CHECK, then a read-only reconcile (verifier, or PlotandPublishLog.CSV for publish-sheet),
@@ -423,9 +454,10 @@ CRASH, REOPEN, DISCARD
     var t = new TransactWithCentralOptions();
     var s = new SynchronizeWithCentralOptions();
     s.SetRelinquishOptions(new RelinquishOptions(true));
-    s.Comment = "<project> SYNC A before batch <id> (Claude)";
+    s.Comment = "<PREFIX> SYNC A before batch <id> (Claude)";
     document.SynchronizeWithCentral(t, s);
     return "SYNC ok s=" + sw.Elapsed.TotalSeconds.ToString("F1") + " IsModified=" + document.IsModified;
+  <PREFIX> is the task prefix (e.g. PKP): the sync stop uses it to check the right project [J27].
   Syncs take 10-15 s. Over ~2 min usually means a dialog: do not retry; run the DIALOG CHECK, give Jeremy the dialog
   (or "no dialog, Revit not responding") and wait (the reply can come on a later call). Log every sync in the run log.
   revit-ops syncs only when you or Jeremy explicitly hand it one (e.g. after his hand fixes).
@@ -550,6 +582,7 @@ Plots, visuals and deliverables
   BEFORE filing. Letters are matched to the exact PDF being filed (Q33), so the letter follows the plot, not the reverse.
   PDF-only edits (a date over the stamp) are written in STATUS.md as a post-export step and repeated on every replot;
   seal or signature edits only on Jeremy's explicit word (O103).
-  verify_gaps.py finds gaps: run the verifier first, then sync. When Jeremy orders the sync, sync and log the gap (O104).
+  verify_gaps.py finds gaps: run the verifier first, then sync. When Jeremy orders the sync with a gap, record his
+  words with stops.py approve-sync and log the gap (O104, J27).
 - Workflows (when Jeremy asks for one): the serial Revit chain in pipeline order with offline prechecks/visuals in
   parallel; a failed cached step replays on resume, so change its prompt to force a re-run.

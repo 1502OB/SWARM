@@ -1,0 +1,14 @@
+{
+ "app": "acad",
+ "fact": "AutoLISP names ignore case, so a local called mAx replaces the built-in MAX for every function called after it.",
+ "do": "Never name a variable after a built-in in any case; run lsp_collide.py.",
+ "tags": [
+  "mAx",
+  "mIn",
+  "local variable"
+ ],
+ "by": "debugger",
+ "source": "PAD-R1-T1",
+ "date": "2026-11-09",
+ "hits": []
+}

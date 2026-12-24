@@ -1,0 +1,14 @@
+{
+ "app": "revit",
+ "fact": "Changing the size of a connected fitting opens a 'Disconnect the family from the network?' dialog that hangs the bridge.",
+ "do": "Delete and recreate the fitting, or cancel the dialog through DialogBoxShowing.",
+ "tags": [
+  "Nominal Radius",
+  "ConnectorManager",
+  "Connector.Radius"
+ ],
+ "by": "debugger",
+ "source": "ATZ-R17-T1",
+ "date": "2026-11-20",
+ "hits": []
+}

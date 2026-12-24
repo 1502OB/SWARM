@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "A routing or edit script that read the link document hung for 15 minutes and Revit ran out of memory. The cause was never proven.",
+ "do": "Take link coordinates from a scout; keep GetLinkDocument and uncapped failure handlers out of scripts that write.",
+ "tags": [
+  "GetLinkDocument",
+  "FailuresProcessing"
+ ],
+ "by": "debugger",
+ "source": "PKP-VNT-T3",
+ "date": "2026-12-17",
+ "hits": []
+}

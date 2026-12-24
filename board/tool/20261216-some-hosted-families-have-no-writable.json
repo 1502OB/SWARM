@@ -1,0 +1,14 @@
+{
+ "app": "revit",
+ "fact": "Some hosted families have no writable offset or elevation, so their Z cannot be corrected after placement.",
+ "do": "Place one in a rolled-back transaction first and read its host, writable offset, Z and connectors; if Z is fixed, ask before scripting.",
+ "tags": [
+  "NewFamilyInstance",
+  "INSTANCE_FREE_HOST_OFFSET_PARAM",
+  "Elevation from Level"
+ ],
+ "by": "probe",
+ "source": "PKP-RD-T3",
+ "date": "2026-12-16",
+ "hits": []
+}

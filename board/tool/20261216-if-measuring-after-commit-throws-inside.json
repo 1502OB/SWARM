@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "If measuring after Commit throws inside the main try, the script reports FAILED although the change is in the model.",
+ "do": "Do the measuring after Commit in its own try and return 'COMMITTED, measure failed' with the ids.",
+ "tags": [
+  "SwTx",
+  "tx.Commit"
+ ],
+ "by": "verifier",
+ "source": "PKP-RD-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

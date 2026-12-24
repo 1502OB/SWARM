@@ -37,7 +37,11 @@ a brief per started stage (tools/brief.py -> <project>/manifests/briefs/<stage>.
 init --from-table (2026-12-14, O94) converts the plan's task table with tools/plan_table.py, writes the plan next to the
 queue (<queue>.from-table.plan.json) and adds the converter summary ("table": skipped rows, unresolved holds) to the
 output; review it like the plan_table.py output.
-fail-cycle counts failures per task (dry-run-driven redesigns too) and prints the next step from DEBUG_LADDER.
+Finishing a script-*/debug-* stage of a Revit task with pass (2026-12-23, J26) reads the newest script: when it is
+high-risk (claude/hooks/run_stops.py) the stages review-code-<task> and review-design-<task> are added and the task's
+real write waits for them ("reviews" in the output). Send up to 10 ready review stages of one seat to ONE agent.
+fail-cycle counts failures per task (dry-run-driven redesigns too) and prints the next step from DEBUG_LADDER;
+--approved-extra also raises the live version limit by one (tools/stops.py, J27).
 Exit 0 = ok, 2 = input/state error (nothing changed), 4 = fail-cycle says stop and ask Jeremy.
 """
 import argparse
@@ -54,6 +58,7 @@ from model_index import SWARM, identity, load_json, save_json
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "claude" / "hooks"))
 import projects  # noqa: E402
+import run_stops  # noqa: E402
 
 BRIDGES = {"revit", "acad"}
 LANES = BRIDGES | {"offline", "tracker", "human"}
@@ -469,6 +474,8 @@ def stage_agent(queue, name, stage):
     if lane == "tracker":
         return "orchestrator"
     prefix = lowered.split("-", 1)[0]
+    if lowered.startswith(run_stops.SEATS):
+        return next(seat for seat in run_stops.SEATS if lowered.startswith(seat))
     if lowered.startswith(("snapshot",)):
         return "snapshot-taker"
     if lowered.startswith("sync"):
@@ -485,6 +492,42 @@ def stage_agent(queue, name, stage):
     if prefix == "scout":
         return f"{app}-scout" if app else None
     return None
+
+
+def add_reviews(queue, name, now):
+    """A Revit script (or debug fix) was finished: if it is high-risk, add its two review stages and hold the real write.
+    A later version reopens finished reviews: carry them (review_gate.py carry) or send the seat again."""
+    stages = queue["stages"]
+    stage = stages[name]
+    task = stage["task"]
+    if stage["status"] != "pass" or stage_agent(queue, name, stage) not in ("scripter-revit", "script-debugger"):
+        return None
+    if task_app(queue, stage) != "revit":
+        return None
+    import precheck_fast
+    script = precheck_fast.discover_scripts(task, "cs", SWARM / "scripts")[0]
+    risks = run_stops.high_risk(script.read_text(encoding="utf-8-sig", errors="replace")) if script else []
+    if not risks:
+        return None
+    ids = []
+    for seat in run_stops.SEATS:
+        rid = f"{seat}-{task}"
+        ids.append(rid)
+        if rid not in stages:
+            stages[rid] = {"task": task, "lane": "offline", "after": [name], "attempts": [], "status": "pending",
+                           "ready_at": None, "agent": seat}
+        elif stages[rid]["status"] in ("pass", "fail"):
+            stages[rid].update(status="pending", ready_at=None, after=list(dict.fromkeys(stages[rid]["after"] + [name])))
+    held = []
+    for other, row in stages.items():
+        if row["task"] == task and row["status"] == "pending" and stage_agent(queue, other, row) == WRITERS["revit"] \
+                and stage_kind(other, row) in ("write", "dryrun+write"):
+            row["after"] = list(dict.fromkeys(row["after"] + ids))
+            row["ready_at"] = None
+            held.append(other)
+    TopologicalSorter({item: row["after"] for item, row in stages.items()}).prepare()
+    mark_ready(queue, now)
+    return {"script": script.name, "risks": risks, "stages": ids, "held": held}
 
 
 def task_check(queue, stage):
@@ -540,6 +583,9 @@ def next_stages(queue, now, finish=None, scout=None, scopes=(), invalidate_all=F
         if record is not None:
             stages[finish[0]]["attempts"][-1]["index"] = record
             finished["index"] = record
+        reviews = add_reviews(queue, finish[0], now)
+        if reviews:
+            finished["reviews"] = reviews
     result = {"run_id": queue["run_id"], "finished": finished, "started": [], "blocked": [], "waiting_on": [],
               "human": []}
     if pointer[0] == "register":
@@ -714,6 +760,8 @@ def main(argv=None):
                 result = {"run_id": queue["run_id"], "project": queue.get("project")}
             elif args.command == "fail-cycle":
                 result = fail_cycle(queue, args.task, args.cause, args.landed, args.approved_extra, now)
+                if result["next"] == DEBUG_EXTRA["next"]:
+                    result["live_version_limit"] = run_stops.approve_version(args.task, args.approved_extra, now)
                 save_json(args.queue, queue)
                 code = 4 if result["next"] == "stop-ask-jeremy" else 0
             elif args.command == "add":
@@ -745,6 +793,9 @@ def main(argv=None):
                     if record is not None:
                         stage["attempts"][-1]["index"] = record
                         result["index"] = record
+                    reviews = add_reviews(queue, args.stage, now)
+                    if reviews:
+                        result["reviews"] = reviews
                 elif args.command == "start":
                     if pointer[0] == "register":
                         result.update(pointer_registered=restore_pointer(*pointer[1]).as_posix())

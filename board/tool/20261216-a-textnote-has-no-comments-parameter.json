@@ -1,0 +1,13 @@
+{
+ "app": "revit",
+ "fact": "A TextNote has no Comments parameter: get_Parameter(ALL_MODEL_INSTANCE_COMMENTS) returns null and .Set throws. A Viewport instance has no Show Title parameter; that one is on the viewport type.",
+ "do": "Null-check every get_Parameter before Set. Hide a viewport title by changing to a viewport type without a title.",
+ "tags": [
+  "ALL_MODEL_INSTANCE_COMMENTS",
+  "VIEWPORT_ATTR_SHOW_LABEL"
+ ],
+ "by": "debugger",
+ "source": "PKP-MK-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

@@ -1,0 +1,14 @@
+{
+ "app": "acad",
+ "fact": "A c: command that returns a string with a line break makes the bridge call time out; only quotes and backslashes are escaped.",
+ "do": "Join lines with ' | ' in every returned string.",
+ "tags": [
+  "return string",
+  "strcat \"\\n\"",
+  "\\n"
+ ],
+ "by": "debugger",
+ "source": "C22-R8-T1",
+ "date": "2026-11-06",
+ "hits": []
+}

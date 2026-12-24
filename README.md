@@ -12,6 +12,7 @@ Claude Code agent tree for 120 Degreez plumbing work: Revit MCP, AutoCAD MCP and
 - `templates/`, `schemas/` - task and manifest templates
 - `checklists/`, `codes/` - plan check checklists and code references
 - `library/` - shared LISP and other drafting assets
+- `board/tool/` - the persistent notice board: confirmed Revit / AutoCAD facts, one JSON file each (`board/model/`, facts about one model, stays local)
 - `*_SWARM_PROMPT.md`, `REVISION_PLAN.md`, `LESSONS.md` - orchestrator prompts and running notes
 
 ## What is NOT tracked (see `.gitignore`)
@@ -52,6 +53,20 @@ Agents regenerate from `build/` (`gen_all.py`); hooks and skills are copied file
 - Run `status` before every `pull`: `pull` copies every differing file from `~/.claude`, so a stale `~/.claude` (no
   `install` after the last commit) overwrites newer repo files (2026-11-19, LESSONS O42). After a roll-in commit run
   both `gen_all.py` and `sync_claude.py install`.
+
+## Notice board, two-seat review and hard stops (2026-12-23)
+
+- **Notice board** (`tools/board.py`): facts one agent confirmed and another needs. It outlives runs, sessions and
+  projects. A hook posts `<task>.facts.json` and debug lessons; briefs and the two script checkers print only the facts that
+  match the script. `board.py check` lists model facts to re-read and facts that keep being missed (make those a lint).
+- **Two-seat review** (`review-code`, `review-design`, `tools/review_gate.py`): the real run of a high-risk Revit script
+  waits for both reviews of the exact bytes. Dry runs do not wait. Up to 10 scripts per reviewer; small edits `carry`.
+- **Hard stops** (`claude/hooks/run_stops.py`, `tools/stops.py`): no 4th different version of a task's script live, and no
+  Revit sync while a write is unverified, until Jeremy says so (`stops.py approve-version` / `approve-sync --words`).
+- **Crash rule** (`tools/crash_rule.py`): a predicted crash cannot be filed as a minor note.
+- State: `locks/live_versions.jsonl`, `locks/syncs.jsonl`, `locks/version_approved.txt`, `locks/sync_approved.txt` (local).
+
+After pulling this, run `python build/sync_claude.py install` and `python build/gen_all.py`, and start a new session.
 
 ## Running the approved work queue
 

@@ -1055,3 +1055,24 @@ Since 2026-11-02 project folders use their Egnyte names (O21); the short names a
   RMV-T2/T3 were deletes and right to run one.)
 - Open: O102 checks in a library plot script; a revit_cs_check lint for R235.
 - Files: build/lessons_2026-12-22.py; backup build/backup_2026-12-22/.
+
+## 2026-12-23 review council test and the four builds (Jeremy: "build all, push to main"; retro/20261223-review-council-test.md)
+- Q34 Test a review setup by replaying past scripts blind: 10 that failed, 10 that ran clean, rules frozen at a date before
+  the failures, answer key locked first, two independent scorings. Result: script-checker 2 of 10 causes, one advisor 3,
+  code seat + design seat 5, three seats 5 with one more false alarm. 10 cases from one Revit job: a lead, not proof.
+- J26 High-risk Revit scripts (new piping, deletes, family placement, schedule cells, view templates) get review-code +
+  review-design before the real run; writer_guard holds it until both cover the exact bytes. (GAS-T1, VNT-T1, RD-T1,
+  R9-T1 landed wrong after a PASS precheck; this pair caught all four)
+- J27 Hard stops in the hooks: no 4th different version of a task live, no Revit sync with an unverified write, without
+  Jeremy's words (tools/stops.py). Replaces the honour system of R57/R117/R199 and O85/O100/O104. (WA17 R4-T4 ran 21
+  versions; 252 of 619 successful model writes had a verify.json)
+- J28 A reviewer who says a script would crash holds the run; no "minor" without the line that handles it. (R48-T1:
+  three of six reviewers saw the blank-cell crash and let it run)
+- O105 Persistent notice board (tools/board.py, board/): confirmed facts reach the next agent by themselves, matched to its
+  script, across runs and projects. (M4-T1's debugger wrote "use ProjectElevation for Z" at 01:00; GAS-T1 ran 112 ft low at
+  23:21 the same day, and the rule was already in scripting-lessons: a long file is not delivery)
+- Rolled into: writer_guard, orchestrator_guard, run_stops, board_hook, bash_allowlist_guard; run_queue (adds the review
+  stages), brief, revit_cs_check, lsp_lint, validate; all bridge and script agents; MARKUP_SWARM_PROMPT 4, 7, 8, 9, 13.
+- Open: measure on the next runs (retro table): holds that were right, false alarms, tokens per script. The review covers
+  Revit only; AutoCAD scripts were not in the test. A high-risk script is about 7 in 10 past tasks, so batch the reviews.
+- Files: build/gen_agents_reviewers.py; tests tools/tests/test_stops_board.py + test_guards.py; backup build/backup_2026-12-23/.

@@ -1,0 +1,15 @@
+{
+ "app": "revit",
+ "fact": "Vents may not rise in the middle of a level. They run level to the nearest wall or column and go up there.",
+ "do": "Get wall and column faces from a scout first; route to the face, then up, and list every riser that is not on one.",
+ "tags": [
+  "vent",
+  "riser",
+  "Pipe.Create",
+  "VENT"
+ ],
+ "by": "jeremy",
+ "source": "PKP-VNT-T4",
+ "date": "2026-12-17",
+ "hits": []
+}

@@ -1,0 +1,14 @@
+{
+ "app": "revit",
+ "fact": "Link display overrides are keyed by the link TYPE id. GetLinkOverrides with a link instance id returns null.",
+ "do": "Pass the RevitLinkInstance's GetTypeId() to GetLinkOverrides and SetLinkOverrides; skip instance rows.",
+ "tags": [
+  "GetLinkOverrides",
+  "SetLinkOverrides",
+  "LinkedViewId"
+ ],
+ "by": "debugger",
+ "source": "PKP-LV-T2",
+ "date": "2026-12-16",
+ "hits": []
+}

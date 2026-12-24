@@ -34,3 +34,6 @@ def run_module_tests(mod_globals):
 
 
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+# 2026-12-23: nothing in the tests may touch the real stop ledgers or the real notice board.
+os.environ["SWARM_LOCKS_DIR"] = tempfile.mkdtemp(prefix="swtest_locks_")
+os.environ["SWARM_BOARD_DIR"] = tempfile.mkdtemp(prefix="swtest_board_")

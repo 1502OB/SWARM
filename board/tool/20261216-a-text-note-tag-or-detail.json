@@ -1,0 +1,15 @@
+{
+ "app": "revit",
+ "fact": "A text note, tag or detail item inside a group cannot be edited or deleted outside group edit mode, and Revit reports it only at Commit. A rolled-back dry run does not show it.",
+ "do": "Skip elements whose GroupId is not InvalidElementId and list them as hand items.",
+ "tags": [
+  "TextNote",
+  "MATCH LINE",
+  "tn.Text",
+  "IndependentTag"
+ ],
+ "by": "debugger",
+ "source": "PKP-QA-T1",
+ "date": "2026-12-16",
+ "hits": []
+}

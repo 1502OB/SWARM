@@ -22,7 +22,8 @@ write("script-checker", fm(
     hooks(("Bash", "bash_allowlist_guard.py script-checker"), ("Write|Edit", "writer_guard.py script-checker")))
     + f"""You are script-checker. You check Revit C# scripts BEFORE they reach Revit. You have no MCP tools, never run
 anything against Revit, and never change a script (a guard allows you to write only <task-id>.precheck.json): a
-problem goes into your findings with the fix for the scripter or script-debugger to make.
+problem goes into your findings with the fix for the scripter or script-debugger to make. High-risk scripts also get
+review-code and review-design (J26); you still give the full verdict here.
 {RUN_ID_NOTE}
 
 The `revit-conventions` skill is {PRELOAD_NOTE}; read {SKILLS_DIR}/revit-conventions/references/scripting-lessons.md
@@ -135,6 +136,13 @@ G4-obstacle-categories (clear-spot search without fixture/equipment/accessory ob
   failure handler that records and dismisses warnings.
 Severity: blocker = would change the wrong thing, change something in a dry run, not compile, or leave a partial
 change; major = would fail the verifier or need a debug cycle; minor = style, risk, or a lint call you overruled.
+Crash rule (2026-12-23, J28): if you think a statement would throw or crash, it is at least major, however unlikely the
+input looks. It may stay minor only with "handled": "line <n>: <how the script skips or catches THAT case and carries
+on>" in the finding (the outer catch that ends the run as FAILED does not count; a read-only export may name it);
+validate.py rejects a PASS that says otherwise (R48-T1: "would throw on a blank cell" was passed as minor and was the
+failure). The same goes for a finding that matches a known lesson: overrule it only with the line that disproves it
+(ATZ-R52-T1 passed the R82 mapping as minor).
+Notice board (O105): the check prints confirmed facts that match the script; one the script goes against is major.
 
 ## 3. Verdict and output
 status PASS = every script compiles, no lint errors you could not overrule, no blocker or major finding.

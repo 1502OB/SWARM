@@ -21,7 +21,8 @@ SW_BASH = "/" + SW[0].lower() + SW[2:] if SW[1:2] == ":" else SW  # Git-Bash for
 TMP = Path(tempfile.mkdtemp(prefix="guardtest_"))
 (TMP / "revit.lock").write_text("T-1 revit-writer", encoding="utf-8")
 (TMP / "acad.lock").write_text("T-1 acad-writer", encoding="utf-8")
-ENV = dict(os.environ, SWARM_LOCKS_DIR=str(TMP))
+ENV = dict(os.environ, SWARM_LOCKS_DIR=str(TMP), SWARM_PROJECTS_DIR=str(TMP / "projects"),
+           SWARM_BOARD_DIR=str(TMP / "board"))
 ALLOW, BLOCK = 0, 2
 results = []
 
@@ -370,6 +371,89 @@ run(PG, [], A + "system", {}, BLOCK, "registry only revit: autocad blocked", env
 (PM / "project.json").write_text("{not json", encoding="utf-8")
 run(PG, [], R + "get_project_info", {}, BLOCK, "invalid legacy project.json blocks", env=PENV)
 shutil.rmtree(PM, ignore_errors=True)
+
+# ---- 2026-12-23 hard stops (run_stops.py): version stop, review gate, sync stop, review seats, board lookup
+import run_stops  # noqa: E402
+ST = Path(tempfile.mkdtemp(prefix="guardstops_"))
+(ST / "locks").mkdir()
+for app in ("revit", "acad"):
+    (ST / "locks" / f"{app}.lock").write_text("ZZT-A-T1", encoding="utf-8")
+SMAN = ST / "projects" / "26999_T" / "manifests"
+SMAN.mkdir(parents=True)
+SENV = dict(os.environ, SWARM_LOCKS_DIR=str(ST / "locks"), SWARM_PROJECTS_DIR=str(ST / "projects"), SWARM_HOME=str(SWARM))
+WG, SEND = "writer_guard.py", R + "send_code_to_revit"
+
+
+def cs(version, body, task="ZZT-A-T1"):
+    return f"// {task} v{version}\nvar t = new Transaction(document, \"x\");\n{body}\nreturn \"done=1\";"
+
+
+def send(code, *params):
+    return {"code": code, "transactionMode": "none", "parameters": list(params)}
+
+
+for n in (1, 2, 3):
+    run(WG, ["revit"], SEND, send(cs(n, f"p.Set({n});"), "dryrun"), ALLOW, f"version stop: version {n} runs", env=SENV)
+run(WG, ["revit"], SEND, send(cs(3, "p.Set(3);"), "write"), ALLOW, "version stop: the same version again", env=SENV)
+run(WG, ["revit"], SEND, send(cs(4, "p.Set(4);"), "dryrun"), BLOCK, "version stop: a 4th version is held", env=SENV)
+run(WG, ["revit"], SEND, send(cs(1, "p.Set(5);"), "dryrun"), BLOCK, "version stop: 4th version under an old marker", env=SENV)
+run(WG, ["revit"], SEND, send("// ZZT-A-T1 cleanup v1\nvar t = new Transaction(document);", "write"), ALLOW,
+    "version stop: the cleanup script still runs", env=SENV)
+run(WG, ["revit"], SEND, send("// ZZT-A-T1 v9\nreturn document.Title;"), ALLOW, "version stop: a read-only probe runs", env=SENV)
+(ST / "locks" / "version_approved.txt").write_text("ZZT-A-T1 4  # Jeremy: ok\n", encoding="utf-8")
+run(WG, ["revit"], SEND, send(cs(4, "p.Set(4);"), "dryrun"), ALLOW, "version stop: Jeremy approved a 4th", env=SENV)
+RISK = cs(1, "document.Delete(id);", "ZZT-R-T1")
+run(WG, ["revit"], SEND, send(RISK, "dryrun", "r1"), ALLOW, "review gate: a dry run is not held", env=SENV)
+run(WG, ["revit"], SEND, send(RISK, "write", "r1"), BLOCK, "review gate: real run without reviews", env=SENV)
+for seat in run_stops.SEATS:
+    (SMAN / f"ZZT-R-T1.{seat}.json").write_text(json.dumps(
+        {"verdict": "RUN", "findings": [], "sha256": run_stops.fingerprint("", RISK)}), encoding="utf-8")
+run(WG, ["revit"], SEND, send(RISK, "write", "r1"), ALLOW, "review gate: both reviews cover these bytes", env=SENV)
+run(WG, ["revit"], SEND, send(RISK + " ", "write", "r1"), BLOCK, "review gate: edited after the reviews", env=SENV)
+SLSP = SWARM / "scripts" / "ZZTEST-A-T1.lsp"
+try:
+    for n in (1, 2, 3, 4):
+        SLSP.write_text(f"(defun c:ZZTEST-A-T1-RUN () (princ {n}) (princ))\n", encoding="utf-8")
+        run(WG, ["acad"], A + "system", lisp(f'(load "{fwd(SLSP)}")'), ALLOW if n < 4 else BLOCK,
+            f"version stop: AutoCAD script version {n}", env=SENV)
+finally:
+    SLSP.unlink(missing_ok=True)
+from orchestrator_guard import SYNC_TEMPLATE  # noqa: E402
+SYNC_CODE = SYNC_TEMPLATE.replace("<COMMENT>", "ZZT SYNC A (Claude)")
+OGS = "orchestrator_guard.py"
+(SMAN / "ZZT-A-T1.write.json").write_text('{"status": "success"}', encoding="utf-8")
+run(OGS, [], SEND, {"code": SYNC_CODE, "transactionMode": "none"}, BLOCK, "sync stop: an unverified write", env=SENV)
+run(WG, ["revit-ops"], SEND, {"code": SYNC_CODE, "transactionMode": "none"}, BLOCK, "sync stop: revit-ops too", env=SENV)
+(SMAN / "ZZT-A-T1.verify.json").write_text('{"status": "PASS"}', encoding="utf-8")
+os.utime(SMAN / "ZZT-A-T1.verify.json", (time.time() + 5,) * 2)
+run(OGS, [], SEND, {"code": SYNC_CODE, "transactionMode": "none"}, ALLOW, "sync stop: verified", env=SENV)
+MANF = f"{SW}/26999_T/manifests/ZZT-A-T1"
+for seat in run_stops.SEATS:
+    run(WG, [seat], "Write", {"file_path": f"{MANF}.{seat}.json"}, ALLOW, f"{seat} writes its review")
+    run(WG, [seat], "Write", {"file_path": f"{MANF}.precheck.json"}, BLOCK, f"{seat} may not write a precheck")
+    run(WG, [seat], "Edit", {"file_path": f"{SW}/scripts/ZZT-A-T1.cs"}, BLOCK, f"{seat} may not edit a script")
+run(WG, ["script-debugger"], "Write", {"file_path": f"{MANF}.facts.json"}, ALLOW, "debugger posts facts")
+BA = "bash_allowlist_guard.py"
+run(BA, ["scripter"], "Bash", {"command": f'python {SW}/tools/board.py for "{MANF}.task.json"'}, ALLOW, "scripter reads the board")
+run(BA, ["scripter"], "Bash", {"command": f"python {SW}/tools/board.py retire x --why y"}, BLOCK, "scripter may not retire facts")
+run(BA, ["reviewer"], "Bash", {"command": f"python {SW}/tools/review_gate.py finish a.json b.cs"}, ALLOW, "reviewer stamps")
+run(BA, ["reviewer"], "Bash", {"command": f"python {SW}/tools/review_gate.py resolve a.json --finding 1 --by jeremy --evidence x"},
+    BLOCK, "reviewer may not resolve findings")
+run(BA, ["revit-writer"], "Bash", {"command": f"python {SW}/tools/stops.py approve-version X-T1 --words ok"}, BLOCK,
+    "writer may not approve its own next version")
+p = subprocess.run([sys.executable, str(HOOKS / "board_hook.py")], input=json.dumps(
+    {"tool_name": "Write", "tool_input": {"file_path": f"{fwd(SMAN)}/ZZT-A-T1.write.json"}}), capture_output=True,
+    text=True, env=ENV)
+results.append((p.returncode == 0 and not p.stdout.strip(), "board_hook.py", "ignores other manifests", p.returncode, p.stderr[:160]))
+(SMAN / "ZZT-A-T1.facts.json").write_text(json.dumps({"task_id": "ZZT-A-T1", "facts": [
+    {"app": "revit", "fact": "Test fact about GetLinkOverrides keys.", "do": "Use the link type id.", "by": "probe",
+     "tags": ["GetLinkOverrides"]}]}), encoding="utf-8")
+p = subprocess.run([sys.executable, str(HOOKS / "board_hook.py")], input=json.dumps(
+    {"tool_name": "Write", "tool_input": {"file_path": f"{fwd(SMAN)}/ZZT-A-T1.facts.json"}}), capture_output=True,
+    text=True, env=ENV)
+results.append(("posted" in p.stdout and len(list((TMP / "board" / "tool").glob("*.json"))) == 1, "board_hook.py",
+                "posts a facts.json", p.returncode, (p.stdout + p.stderr)[:160]))
+shutil.rmtree(ST, ignore_errors=True)
 
 failed = [r for r in results if not r[0]]
 for ok, guard, name, code, err in results:

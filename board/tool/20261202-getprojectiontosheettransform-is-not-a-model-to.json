@@ -1,0 +1,12 @@
+{
+ "app": "revit",
+ "fact": "GetProjectionToSheetTransform is not a model-to-sheet map for an absolute position.",
+ "do": "Use library/revit/model-to-sheet.cs.",
+ "tags": [
+  "GetProjectionToSheetTransform"
+ ],
+ "by": "debugger",
+ "source": "ATZ-R52-T1",
+ "date": "2026-12-02",
+ "hits": []
+}
